@@ -1,7 +1,9 @@
-import {TILE,COLS,ROWS,WIDTH,HEIGHT,START,GATE,JOBS,SKILLS,ITEMS,ZONES,PROMOTION_LEVEL,xpGoal,TOWN,RECALL,DUEL,isCaster,canEnterZone,completed} from './data.mjs';
+import {TILE,COLS,ROWS,WIDTH,HEIGHT,START,GATE,JOBS,SKILLS,ITEMS,ZONES,PROMOTION_LEVEL,REVIVE_SECONDS,xpGoal,TOWN,RECALL,DUEL,isCaster,canEnterZone,completed} from './data.mjs';
 import {newForge,readForge,equipmentStat,recordClear,upgradeEquipment,canEnterTrial} from './progression.mjs';
 import {hasMastery,skillsFor,masteryReward,masteryTier,readMasteries,grantMastery,unlockMastery} from './mastery.mjs';
+import {atGuild,canBecomeTank,learnSpell,readSpells,spellLearned} from './spells.mjs';
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+export const downed=player=>(player.downUntil||0)>0;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 export function walkActor(world,player,input,dt,casting=Boolean(player.cast)){
  const length=Math.hypot(input.x,input.y);
@@ -57,8 +59,8 @@ function readBuild(job,build){
 }
 export class World{
  constructor(name='旅人',job='warrior',seed=12345,zone=-1){
-  const j=JOBS[job];if(!j)throw Error('職業が不正です');this.seed=seed>>>0;this.time=0;this.seq=0;this.zone=zone;this.walls=makeWalls(zone);this.storyAccepted=false;this.trial=false;this.events=[];this.enemies=[];this.shots=[];this.fields=[];this.loot=[];this.progress=ZONES.map(emptyProgress);this.spawnTime=0;
-  this.p={...(zone===-1?TOWN.spawn:START),name:String(name).trim().slice(0,16)||'旅人',job,hp:j.hp,maxhp:j.hp,mp:100,maxmp:100,lv:1,xp:0,pt:0,atk:j.atk,magic:j.magic,gold:0,fx:1,fy:0,cd:0,dash:0,inv:0,guard:0,focus:0,pose:0,poseTime:0,walk:false,cool:{},alloc:{atk:0,magic:0,maxhp:0,maxmp:0,crit:0},gear:{weapon:'rust',armor:null},owned:['rust'],potions:3,talents:{sight:false,speed:false},trialCleared:false,storyReward:false,epilogueReward:false,samuraiUnlocked:job==='samurai',jobBuilds:{},forge:newForge(),masteries:{},relics:[],duelBest:{},patrolKills:null,cast:null};this.populate();
+  const j=JOBS[job];if(!j)throw Error('職業が不正です');this.seed=seed>>>0;this.time=0;this.seq=0;this.zone=zone;this.walls=makeWalls(zone);this.storyAccepted=false;this.trial=false;this.wiped=false;this.events=[];this.enemies=[];this.shots=[];this.fields=[];this.loot=[];this.progress=ZONES.map(emptyProgress);this.spawnTime=0;
+  this.p={...(zone===-1?TOWN.spawn:START),name:String(name).trim().slice(0,16)||'旅人',job,hp:j.hp,maxhp:j.hp,mp:100,maxmp:100,lv:1,xp:0,pt:0,atk:j.atk,magic:j.magic,gold:0,fx:1,fy:0,cd:0,dash:0,inv:0,guard:0,focus:0,pose:0,poseTime:0,walk:false,cool:{},alloc:{atk:0,magic:0,maxhp:0,maxmp:0,crit:0},gear:{weapon:'rust',armor:null},owned:['rust'],potions:3,talents:{sight:false,speed:false},trialCleared:false,storyReward:false,epilogueReward:false,samuraiUnlocked:job==='samurai',tankUnlocked:false,downUntil:0,learnedSpells:[],jobBuilds:{},forge:newForge(),masteries:{},relics:[],duelBest:{},patrolKills:null,cast:null};this.populate();
  }
  random(){this.seed=(Math.imul(1664525,this.seed)+1013904223)>>>0;return this.seed/4294967296;}
  emit(type,data={}){this.events.push({type,...data});}
@@ -88,9 +90,10 @@ export class World{
  as(player,run){const last=this.p;this.p=player;try{return run();}finally{this.p=last;}}
  canPromote(){const p=this.p;return p.job==='blind'&&p.lv>=PROMOTION_LEVEL&&p.talents.sight&&p.talents.speed&&p.trialCleared;}
  changeJob(job){
-  const p=this.p,guild=TOWN.places.find(place=>place.id==='guild');
-  if(this.zone!==-1||dist(p,guild)>=110||!Object.hasOwn(JOBS,job)||job===p.job||
-    job==='samurai'&&!p.samuraiUnlocked)return false;
+  const p=this.p;
+  if(!atGuild(p,this.zone)||!Object.hasOwn(JOBS,job)||job===p.job||
+    job==='samurai'&&!p.samuraiUnlocked||job==='tank'&&!canBecomeTank(p))return false;
+  if(job==='tank')p.tankUnlocked=true;
   p.jobBuilds[p.job]=copyBuild(p);
   const build=readBuild(job,p.jobBuilds[job])||newBuild(job);
   Object.assign(p,build,{job,hp:build.maxhp,mp:build.maxmp,cool:{},cast:null,cd:0,dash:0,guard:0,focus:0,pose:0,poseTime:0});
@@ -139,10 +142,13 @@ export class World{
   this.unlockBoss();
  }
  travel(zone,trial=false){
-  this.trial=zone>=0&&trial;
+  this.trial=zone>=0&&trial;this.wiped=false;
   if(this.freshRuns&&zone>=0)this.progress[zone]={...emptyProgress(),completed:completed(this.progress[zone])};
   this.zone=zone;this.walls=makeWalls(zone);
-  for(const member of this.party())Object.assign(member,zone===-1?TOWN.spawn:START,{inv:3,cast:null});
+  for(const member of this.party()){
+   if(downed(member))this.revive(member,zone===-1?TOWN.spawn:START,1,false);
+   Object.assign(member,zone===-1?TOWN.spawn:START,{inv:3,cast:null});
+  }
   this.populate();this.emit('zone');
   this.notice(zone===-1?TOWN.name:ZONES[zone].subtitle,true);
  }
@@ -205,9 +211,9 @@ export class World{
   if(!this.freshRuns&&dist(p,GATE)<110&&progress.clear){this.travel(this.zone===0||this.zone===2?this.zone+1:-1);return true;}
   this.notice('碑・門・灯火の近くで調べてください');return false;
  }
- gain(n){const p=this.p;p.xp+=n;while(p.xp>=xpGoal(p.lv)){p.xp-=xpGoal(p.lv);p.lv++;p.pt++;p.hp=p.maxhp;p.mp=p.maxmp;this.emit('fx',{kind:'level',x:p.x,y:p.y,r:120,color:'#ffe1a4'});this.notice('LEVEL UP · Lv.'+p.lv+' / 能力ポイント +1');}}
+ gain(n){const p=this.p;p.xp+=n;while(p.xp>=xpGoal(p.lv)){p.xp-=xpGoal(p.lv);p.lv++;p.pt++;if(!downed(p)){p.hp=p.maxhp;p.mp=p.maxmp;}this.emit('fx',{kind:'level',x:p.x,y:p.y,r:120,color:'#ffe1a4'});this.notice('LEVEL UP · Lv.'+p.lv+' / 能力ポイント +1');}}
  hit(enemy,damage){
-  if(enemy.hp<=0)return;
+  if(enemy.hp<=0||this.wiped)return;
   const amount=Math.round(damage*(hasMastery(this.p,'force')?1.1:1));
   if(enemy.boss){
    enemy.startedAt??=this.time;enemy.damageBy??={};
@@ -264,11 +270,41 @@ export class World{
   if(this.localParty)this.emit('result',{results});
   else for(const result of results)this.emit('result',{results:[result],audience:result.partyId});
  }
- hurt(n){const p=this.p;if(p.inv>0||dist(p,START)<95)return;const reduction=(p.guard>0?.3:0)+this.bonus('def');n=Math.max(1,Math.round(n*(1-reduction)));p.hp-=n;p.inv=.45;this.emit('float',{x:p.x,y:p.y-65,text:'−'+n,color:'#ff8d91'});this.emit('fx',{kind:'hurt',x:p.x,y:p.y,r:45,color:'#f87171'});if(p.hp<=0){Object.assign(p,START,{hp:p.maxhp,mp:p.maxmp,inv:3,cast:null});p.gold=Math.max(0,p.gold-10);this.notice('入口で復活 · 金貨 −10');this.emit('revive');}}
+ revive(player,position,health=.55,announce=true){
+  Object.assign(player,position,{hp:Math.max(1,Math.ceil(player.maxhp*health)),
+   mp:Math.max(player.mp,Math.ceil(player.maxmp*.5)),inv:3,cast:null,downUntil:0,pose:0});
+  if(announce){
+   this.emit('fx',{kind:'level',x:player.x,y:player.y,r:102,color:'#f8dfa3'});
+   this.emit('sound',{name:'heal'});
+   this.emit('revive',{audience:player.partyId});
+  }
+ }
+ wipeIfEmpty(){
+  if(this.zone>=0&&this.party().every(downed))this.wiped=true;
+  return this.wiped;
+ }
+ revivalTarget(){
+  return this.party().filter(member=>downed(member)&&dist(this.p,member)<=SKILLS.blessing.range&&this.los(this.p,member))
+   .sort((a,b)=>dist(this.p,a)-dist(this.p,b))[0];
+ }
+ hurt(n){
+  const p=this.p;
+  if(downed(p)||this.wiped||p.inv>0||dist(p,START)<95)return;
+  const reduction=(p.guard>0?.3:0)+this.bonus('def')+(p.job==='tank'?.12:0);
+  n=Math.max(1,Math.round(n*(1-reduction)));p.hp=Math.max(0,p.hp-n);p.inv=.45;
+  this.emit('float',{x:p.x,y:p.y-65,text:'−'+n,color:'#ff8d91'});
+  this.emit('fx',{kind:'hurt',x:p.x,y:p.y,r:45,color:'#f87171'});
+  if(p.hp===0){
+   Object.assign(p,{downUntil:this.time+REVIVE_SECONDS,cast:null,pose:0,walk:false,guard:0});
+   this.notice(p.name+'が戦闘不能になった',true);
+   this.wipeIfEmpty();
+  }
+ }
  action(type,value){const p=this.p;
+  if(downed(p)||this.wiped)return false;
   if(type==='attack'){if(this.zone===-1||p.cd>0||p.cast)return false;p.cd=.38;p.pose=2;p.poseTime=.3;const e=this.target(95);if(e){p.fx=(e.x-p.x)/(dist(e,p)||1);p.fy=(e.y-p.y)/(dist(e,p)||1);const crit=this.random()<Math.min(.3,.1+p.alloc.crit*.02);this.hit(e,this.damage('attack')*(crit?1.5+p.alloc.crit*.05:1));}this.emit('fx',{kind:'slash',x:p.x,y:p.y,r:78,color:'#e6d7b8',angle:Math.atan2(p.fy,p.fx)});this.emit('sound',{name:'sword'});return true;}
   if(type==='dash'){if(p.dash>0)return false;p.dash=p.job==='blind'?1.65:2;p.inv=p.job==='blind'?.52:.4;p.cast=null;p.poseTime=.3;p.pose=1;const old={x:p.x,y:p.y};dashActor(this,p);this.emit('fx',{kind:'dash',...old,x2:p.x,y2:p.y,r:55,color:'#9cdde5'});this.emit('sound',{name:'dash'});return true;}
-  if(type==='skill'){if(this.zone===-1)return false;const id=skillsFor(p)[value],s=SKILLS[id];if(!s||p.cast||p.cool[id]>0)return false;if(p.mp<s.cost){this.notice('MPが足りません');return false;}if(s.hp&&p.hp<=s.hp){this.notice('鬼紅桜にはHP6以上が必要です');return false;}p.mp-=s.cost;if(s.hp)p.hp-=s.hp;p.cool[id]=s.cd;p.cast={id,left:s.cast};p.pose=3;p.poseTime=s.cast+.3;this.emit('fx',{kind:'cast',x:p.x,y:p.y,r:65,color:s.color,duration:s.cast});return true;}
+  if(type==='skill'){if(this.zone===-1)return false;const id=skillsFor(p)[value],s=SKILLS[id];if(!s||!spellLearned(p,id)||p.cast||p.cool[id]>0)return false;if(s.kind==='revive'&&!this.revivalTarget()){this.notice('範囲内に蘇生できる仲間がいません');return false;}if(p.mp<s.cost){this.notice('MPが足りません');return false;}if(s.hp&&p.hp<=s.hp){this.notice('鬼紅桜にはHP6以上が必要です');return false;}p.mp-=s.cost;if(s.hp)p.hp-=s.hp;p.cool[id]=s.cd;p.cast={id,left:s.cast};p.pose=3;p.poseTime=s.cast+.3;this.emit('fx',{kind:'cast',x:p.x,y:p.y,r:65,color:s.color,duration:s.cast});return true;}
   if(type==='potion'){if(p.potions<=0){this.notice('回復薬がありません');return false;}if(p.hp===p.maxhp&&p.mp===p.maxmp)return false;p.potions--;p.hp=Math.min(p.maxhp,p.hp+p.maxhp*.6);p.mp=Math.min(p.maxmp,p.mp+45);this.emit('sound',{name:'heal'});this.notice('回復薬を使用');return true;}
   if(type==='stat'){if(!this.canTrain(value))return false;p.pt--;p.alloc[value]++;if(value==='maxhp'){p.maxhp+=6;p.hp+=6;}else if(value==='maxmp'){p.maxmp+=10;p.mp+=10;}else if(value==='magic')p.magic+=p.alloc.magic<=50?2:1;return true;}
   if(type==='buy'){if(this.zone!==-1||dist(p,TOWN.places[1])>=115)return false;const i=ITEMS.find(x=>x.id===value);if(!i||p.owned.includes(value)||p.gold<i.price||p.relics.length<(i.relics||0))return false;p.gold-=i.price;p.owned.push(value);p.gear[i.slot]=value;return true;}
@@ -283,6 +319,10 @@ export class World{
    this.notice('スキルツリーを解放しました');this.emit('clear');return true;
   }
   if(type==='talent'){if(p.job!=='blind'||!['sight','speed'].includes(value)||p.talents[value]||p.pt<10)return false;p.pt-=10;p.talents[value]=true;return true;}
+  if(type==='learn'){
+   if(!learnSpell(p,this.zone,value))return false;
+   this.notice(SKILLS[value].name+'を習得しました');this.emit('clear');return true;
+  }
   if(type==='job')return this.changeJob(value);
   if(type==='promote'){
    if(!this.canPromote())return false;
@@ -306,14 +346,14 @@ export class World{
    ascended,legend,duration:legend?3.2:ascended?2.15:1.15});
   this.emit('sound',{name:skill.pattern==='sanctuary'?'heal':skill.pattern==='astral'?'gravity':'sword'});
   if(skill.pattern==='sanctuary'){
-   for(const ally of this.party())if(dist(p,ally)<=range){
+   for(const ally of this.party())if(!downed(ally)&&dist(p,ally)<=range){
     ally.hp=Math.min(ally.maxhp,ally.hp+Math.ceil(ally.maxhp*(ascended?.85:.55)+p.magic*.7));
     ally.guard=Math.max(ally.guard,legend?14:ascended?10:6);
    }
    return;
   }
   if(skill.pattern==='bastion'){
-   for(const ally of this.party())if(dist(p,ally)<=range)ally.guard=Math.max(ally.guard,legend?14:ascended?10:6);
+   for(const ally of this.party())if(!downed(ally)&&dist(p,ally)<=range)ally.guard=Math.max(ally.guard,legend?14:ascended?10:6);
   }
   if(p.job==='blind')p.inv=Math.max(p.inv,ascended?1.6:.8);
   const power=p.job==='mage'?55+2.7*(p.magic+this.bonus('magic')):50+this.damage('attack')*3;
@@ -324,12 +364,12 @@ export class World{
  }
  resolve(id){const p=this.p,s=SKILLS[id];
   if(s.kind==='ultimate'){this.resolveUltimate(s);return;}
+  if(s.kind==='revive'){const ally=this.revivalTarget();if(ally)this.revive(ally,ally,.5);return;}
   const e=this.target(s.range),pos=e||{x:p.x+p.fx*140,y:p.y+p.fy*140};this.emit('sound',{name:s.kind==='heal'||s.kind==='grace'?'heal':id==='fire'?'fire':'gravity'});
   if(s.kind==='shot'){const a=Math.atan2(pos.y-p.y,pos.x-p.x);this.shots.push({x:p.x,y:p.y,vx:Math.cos(a)*400,vy:Math.sin(a)*400,life:1.5,id,owner:p,damage:this.damage(id),color:s.color});}
   else if(s.kind==='heal'){
-   for(const member of this.party())if(dist(p,member)<s.range)member.hp=Math.min(member.maxhp,member.hp+Math.max(1,Math.round(member.maxhp*.4+p.magic*.3)));
+   for(const member of this.party())if(!downed(member)&&dist(p,member)<s.range)member.hp=Math.min(member.maxhp,member.hp+Math.max(1,Math.round(member.maxhp*.4+p.magic*.3)));
   }
-  else if(s.kind==='blessing'){for(const member of this.party())if(dist(p,member)<s.range)member.guard=Math.max(member.guard,6);}
   else if(s.kind==='rally')p.hp=Math.min(p.maxhp,p.hp+Math.ceil(p.maxhp*.24));
   else if(s.kind==='parry')p.inv=Math.max(p.inv,.85);
   else if(s.kind==='taunt'){for(const target of this.enemies)if(dist(target,p)<s.range&&this.los(p,target)){target.taunt=p;target.tauntUntil=this.time+6;}}
@@ -347,16 +387,22 @@ export class World{
   else if(s.kind==='area')for(const t of this.enemies)if(dist(t,p)<s.range&&this.los(p,t))this.hit(t,this.damage(id));
   this.emit('fx',{kind:id==='sakura'||id==='oni'?'slash':id==='nova'?'nova':'burst',x:p.x,y:p.y,r:s.range>350?100:s.range,color:s.color,angle:Math.atan2(p.fy,p.fx)});
  }
- stepPlayer(dt,input={x:0,y:0}){const p=this.p;for(const k of ['cd','dash','inv','guard','focus','poseTime'])p[k]=Math.max(0,p[k]-dt);for(const k in p.cool)p.cool[k]=Math.max(0,p.cool[k]-dt);p.mp=Math.min(p.maxmp,p.mp+((isCaster(p.job)?4.2+p.alloc.maxmp*.11:4)+(hasMastery(p,'flow')?1.4:0))*dt);walkActor(this,p,{x:input.x||0,y:input.y||0},dt);if(p.poseTime<=0)p.pose=p.walk?1:0;if(p.cast){p.cast.left-=dt;if(p.cast.left<=0){const id=p.cast.id;p.cast=null;this.resolve(id);}}
+ stepPlayer(dt,input={x:0,y:0}){const p=this.p;
+  if(this.wiped)return;
+  if(downed(p)){
+   if(this.time>=p.downUntil)this.revive(p,START);
+   else return;
+  }
+  for(const k of ['cd','dash','inv','guard','focus','poseTime'])p[k]=Math.max(0,p[k]-dt);for(const k in p.cool)p.cool[k]=Math.max(0,p.cool[k]-dt);p.mp=Math.min(p.maxmp,p.mp+((isCaster(p.job)?4.2+p.alloc.maxmp*.11:4)+(hasMastery(p,'flow')?1.4:0))*dt);walkActor(this,p,{x:input.x||0,y:input.y||0},dt);if(p.poseTime<=0)p.pose=p.walk?1:0;if(p.cast){p.cast.left-=dt;if(p.cast.left<=0){const id=p.cast.id;p.cast=null;this.resolve(id);}}
  }
  step(dt,input){
   dt=clamp(dt,0,.05);this.time+=dt;this.stepPlayer(dt,input);this.stepEnemies(dt);
  }
  stepEnemies(dt){
-  if(this.zone===-1)return;
+  if(this.zone===-1||this.wiped)return;
   const party=this.party();
-  const targets=party.filter(member=>dist(member,START)>=95);
-  for(const e of this.enemies){if(e.hp<=0)continue;
+  const targets=party.filter(member=>!downed(member)&&dist(member,START)>=95);
+  for(const e of this.enemies){if(this.wiped)return;if(e.hp<=0)continue;
    if(e.boss&&e.hp<e.max*.5&&e.phase===1){e.phase=2;this.notice(ZONES[this.zone].boss+' · 第二形態',true);this.emit('fx',{kind:'nova',x:e.x,y:e.y,r:180,color:'#ff835c'});}
    const anchorDistance=dist(e,START);
    if(anchorDistance<118){
@@ -372,7 +418,7 @@ export class World{
    if(e.boss&&this.zone===3&&e.attackType==='circle'){e.attackType='cross';e.radius=245;}
   }}
   for(const s of this.shots){s.life-=dt;const steps=Math.ceil(Math.hypot(s.vx,s.vy)*dt/10);for(let i=0;i<steps&&s.life>0;i++){s.x+=s.vx*dt/steps;s.y+=s.vy*dt/steps;if(this.blocked(s.x,s.y,3)){s.life=0;break;}const e=this.enemies.find(e=>e.hp>0&&dist(s,e)<(e.boss?35:22));if(e){this.as(s.owner,()=>this.hit(e,s.damage));s.life=0;this.emit('fx',{kind:'burst',x:s.x,y:s.y,r:45,color:s.color});}}}
-  for(const f of this.fields){f.life-=dt;f.tick-=dt;if(f.kind==='grace'&&f.tick<=0){f.tick=1;for(const p of party)if(dist(f,p)<f.r){p.hp=Math.min(p.maxhp,p.hp+Math.max(1,p.maxhp*.06));p.guard=Math.max(p.guard,1.1);}}if(f.kind==='well'){for(const e of this.enemies)if(dist(e,f)<f.r&&!e.boss){const d=dist(e,f)||1;this.move(e,(f.x-e.x)/d*65*dt,(f.y-e.y)/d*65*dt);}if(f.life<=0){for(const e of this.enemies)if(dist(e,f)<f.r&&this.los(f,e))this.as(f.owner,()=>this.hit(e,f.damage));this.emit('fx',{kind:'nova',x:f.x,y:f.y,r:f.r,color:f.color});}}}
+  for(const f of this.fields){f.life-=dt;f.tick-=dt;if(f.kind==='grace'&&f.tick<=0){f.tick=1;for(const p of party)if(!downed(p)&&dist(f,p)<f.r){p.hp=Math.min(p.maxhp,p.hp+Math.max(1,p.maxhp*.06));p.guard=Math.max(p.guard,1.1);}}if(f.kind==='well'){for(const e of this.enemies)if(dist(e,f)<f.r&&!e.boss){const d=dist(e,f)||1;this.move(e,(f.x-e.x)/d*65*dt,(f.y-e.y)/d*65*dt);}if(f.life<=0){for(const e of this.enemies)if(dist(e,f)<f.r&&this.los(f,e))this.as(f.owner,()=>this.hit(e,f.damage));this.emit('fx',{kind:'nova',x:f.x,y:f.y,r:f.r,color:f.color});}}}
   this.shots=this.shots.filter(s=>s.life>0);this.fields=this.fields.filter(f=>f.life>0);this.enemies=this.enemies.filter(e=>e.hp>0);this.loot=this.loot.filter(l=>(l.life-=dt)>0);this.spawnTime+=dt;if(this.spawnTime>4){this.spawnTime=0;if(this.enemies.filter(e=>!e.boss).length<10)this.spawn();}
  }
  lineHit(p,a,b,r){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return dist(p,{x:a.x+dx*t,y:a.y+dy*t})<r;}
@@ -383,6 +429,9 @@ export class World{
    w.p.alloc.maxmp+=moved;w.p.pt+=p.alloc.atk-moved+p.alloc.crit;
    w.p.alloc.atk=0;w.p.alloc.crit=0;w.p.maxmp=100+w.p.alloc.maxmp*10;
   }
+  w.p.learnedSpells=readSpells(p);
+  w.p.tankUnlocked=Boolean(p.tankUnlocked||p.job==='tank'||p.jobBuilds?.tank);
+  w.p.downUntil=0;
   w.p.samuraiUnlocked=Boolean(p.samuraiUnlocked||p.job==='samurai');
   w.p.trialCleared=Boolean(p.trialCleared||(s.version<4&&p.job==='blind'&&s.progress[1].clear));
   w.p.jobBuilds=Object.fromEntries(Object.keys(JOBS).flatMap(job=>{
@@ -466,7 +515,12 @@ export class LocalSession{
   world.stepEnemies(dt);
   this.finishRun();
  }
- finishRun(){const w=this.world;if(w.freshRuns&&w.progress[w.zone]?.clear)w.travel(-1);}
+ finishRun(){
+  const w=this.world;
+  if(w.wiped){
+   w.emit('wipe',{zone:w.zone});w.travel(-1);
+  }else if(w.freshRuns&&w.progress[w.zone]?.clear)w.travel(-1);
+ }
  snapshot(){return this.world;}
  drain(){return this.world.events.splice(0);}
  save(){

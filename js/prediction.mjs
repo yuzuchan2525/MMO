@@ -1,6 +1,7 @@
-import {dashActor,walkActor} from './engine.mjs';
+import {dashActor,walkActor,downed} from './engine.mjs';
 import {SKILLS} from './data.mjs';
 import {skillsFor} from './mastery.mjs';
+import {spellLearned} from './spells.mjs';
 
 export class LocalPrediction{
  constructor(){this.history=[];this.offset={x:0,y:0};}
@@ -10,6 +11,7 @@ export class LocalPrediction{
   this.pose=0;this.poseUntil=0;this.castUntil=0;this.dashUntil=0;
  }
  step(world,input,dt,time){
+  if(downed(world.p))return;
   const p=this.position;
   const body={...world.p,...p};
   walkActor(world,body,input,dt,Boolean(world.p.cast)||time<this.castUntil);
@@ -22,7 +24,7 @@ export class LocalPrediction{
   while(this.history.length>120)this.history.shift();
  }
  reconcile(player,time,received,transition){
-  if(!this.position||transition||Math.hypot(this.position.x-player.x,this.position.y-player.y)>165){
+  if(!this.position||transition||downed(player)||Math.hypot(this.position.x-player.x,this.position.y-player.y)>165){
    this.reset(player,received);return;
   }
   const reference=this.history.find(sample=>sample.time>=time)??this.position;
@@ -30,7 +32,7 @@ export class LocalPrediction{
  }
  preview(world,command,value,now){
   const p=world.p;
-  if(!this.position)return;
+  if(!this.position||downed(p))return;
   if(command==='dash'&&now>=this.dashUntil&&p.dash<=.1){
    dashActor(world,this.position);
    this.pose=1;this.poseUntil=now+300;this.castUntil=0;
@@ -39,7 +41,7 @@ export class LocalPrediction{
    this.pose=2;this.poseUntil=now+300;
   }else if(command==='skill'&&world.zone!==-1&&!p.cast&&now>=this.castUntil){
    const id=skillsFor(p)[value],skill=SKILLS[id];
-   if(!skill||p.mp<skill.cost||(p.cool[id]||0)>.1||skill.hp&&p.hp<=skill.hp)return;
+   if(!skill||!spellLearned(p,id)||p.mp<skill.cost||(p.cool[id]||0)>.1||skill.hp&&p.hp<=skill.hp)return;
    this.pose=3;this.castUntil=now+skill.cast*1000;this.poseUntil=this.castUntil+180;
   }
  }

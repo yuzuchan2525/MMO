@@ -1,0 +1,11 @@
+{
+  "name": "ECLIPSE — 蝕の残響",
+  "short_name": "ECLIPSE",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#111013",
+  "theme_color": "#111013",
+  "icons": [{"src":"assets/realm-crest.webp","sizes":"any","type":"image/webp"}]
+}

@@ -1,17 +1,17 @@
 import {randomBytes,randomUUID} from 'node:crypto';
-import {World,dist} from './js/engine.mjs';
-import {JOBS,ZONES,TOWN,START,RECALL,canEnterZone,completed} from './js/data.mjs';
+import {World,dist,downed} from './js/engine.mjs';
+import {ZONES,TOWN,START,RECALL,canEnterZone,completed,isStartingJob} from './js/data.mjs';
 import {canEnterTrial} from './js/progression.mjs';
 import {masteryTier} from './js/mastery.mjs';
 
 const POPULATION=24, PARTY_SIZE=4, IDLE=90_000;
-const commands=new Set(['attack','dash','skill','potion','interact','stat','buy','equip','forge','mastery','job','talent','promote']);
+const commands=new Set(['attack','dash','skill','potion','interact','stat','buy','equip','forge','mastery','job','learn','talent','promote']);
 const blankInput={x:0,y:0};
 const clean=(value,limit)=>typeof value==='string'?value.replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,limit):'';
 const axis=n=>Number.isFinite(n)?Math.max(-1,Math.min(1,n)):0;
 const actorView=player=>{
- const {partyId,name,job,lv,x,y,hp,maxhp,mp,maxmp,pose,fx,fy,inv,guard,talents,walk,cast}=player;
- return {partyId,name,job,lv,x,y,hp,maxhp,mp,maxmp,pose,fx,fy,inv,guard,talents,walk,cast,tier:masteryTier(player)};
+ const {partyId,name,job,lv,x,y,hp,maxhp,mp,maxmp,pose,fx,fy,inv,guard,talents,walk,cast,downUntil}=player;
+ return {partyId,name,job,lv,x,y,hp,maxhp,mp,maxmp,pose,fx,fy,inv,guard,talents,walk,cast,downUntil,tier:masteryTier(player)};
 };
 const packet=(status,body)=>({status,body});
 const failure=(status,error)=>packet(status,{error});
@@ -58,6 +58,7 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
  function store(client){
   const save=client.world.as(client.player,()=>client.world.save());
   save.zone=-1;save.trial=false;Object.assign(save.p,TOWN.spawn);
+  if(downed(save.p))Object.assign(save.p,{hp:save.p.maxhp,mp:save.p.maxmp,downUntil:0});
   save.storyAccepted=client.storyAccepted;save.progress=structuredClone(client.progress);
   profiles.set(client.profile,save);
  }
@@ -81,6 +82,7 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
  function move(client,world,position){
   detach(client);
   client.world=world;world.players.set(client.token,client.player);
+  if(downed(client.player))world.revive(client.player,position,1,false);
   Object.assign(client.player,position,{cast:null,inv:3});
   client.input=blankInput;client.queue=[];
   record(client,{type:'zone'});
@@ -165,6 +167,7 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
     continue;
    }
    world.time+=1/30;
+   if(world!==town)world.wipeIfEmpty();
    world.p=clients.get(current[0]).player;
    for(const token of current){
     const client=clients.get(token),player=client.player;
@@ -173,7 +176,7 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
     }
     world.as(player,()=>{
      for(const command of client.queue.splice(0)){
-      if(world!==town&&command.type==='interact'&&dist(player,RECALL)<85){
+      if(world!==town&&!downed(player)&&command.type==='interact'&&dist(player,RECALL)<85){
        store(client);move(client,town,townArrival());return;
       }
       world.action(command.type,command.value);
@@ -184,16 +187,17 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
     if(world===town){client.progress=world.progress;client.storyAccepted=world.storyAccepted;}
     if(world!==town&&world.progress[world.zone].clear)break;
    }
-   if(world!==town&&!world.progress[world.zone].clear&&world.players.size){
+   if(world!==town&&!world.wiped&&!world.progress[world.zone].clear&&world.players.size){
     world.p=world.players.values().next().value;world.stepEnemies(1/30);
    }
    flush(world);
-   if(world!==town&&world.progress[world.zone].clear){
+   if(world!==town&&(world.wiped||world.progress[world.zone].clear)){
     const zone=world.zone;
     for(const token of [...world.players.keys()]){
      const client=clients.get(token);
-     client.progress[zone]=structuredClone(world.progress[zone]);
-     client.storyAccepted=true;store(client);move(client,town,townArrival());
+     if(world.wiped)record(client,{type:'wipe',zone});
+     else client.progress[zone]=structuredClone(world.progress[zone]);
+     store(client);move(client,town,townArrival());
     }
     world.group.instance=null;instances.delete(world);onClear();
    }
@@ -210,7 +214,7 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
     if(body?.profile&&!profiles.has(body.profile))return failure(404,'このワールドにアカウントが見つかりません。入場先と引き継ぎコードを確認してください。');
     if(body?.profile&&(activeProfile(body.profile)||profileInUse(body.profile)))return failure(409,'このアカウントはすでに参加しています。別の端末で退出すると入場できます。');
     const name=clean(body?.name,16),job=body?.job;
-    if(!body?.profile&&(!name||!Object.hasOwn(JOBS,job)||job==='samurai'))return failure(400,'名前と職業を確認してください');
+    if(!body?.profile&&(!name||!isStartingJob(job)))return failure(400,'名前と職業を確認してください');
     if(!body?.profile&&profiles.size>=2000)return failure(503,'新規キャラクターの保存枠が満員です');
     const profile=body.profile||randomUUID(),token=randomUUID();
     const restored=body.profile?World.load(profiles.get(profile)):new World(name,job);

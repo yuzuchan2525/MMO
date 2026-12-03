@@ -1,11 +1,12 @@
-export const VERSION='0.08.4';
+export const VERSION='0.08.5';
 export const TILE=48, COLS=46, ROWS=36, WIDTH=TILE*COLS, HEIGHT=TILE*ROWS;
 export const PROMOTION_LEVEL=50;
+export const TANK_LEVEL=10, REVIVE_SECONDS=60;
 export const xpGoal=level=>level<=10?level*35:350+(level-10)*12;
 export const START={x:7*TILE,y:17*TILE}, GATE={x:39*TILE,y:17*TILE};
 const point=(x,y)=>({x:x*TILE,y:y*TILE});
 export const TOWN={
- name:'宵鐘の町',spawn:point(19,15),
+ name:'宵鐘の町',spawn:point(21,13.5),
  places:[
   {id:'warden',...point(22,12),name:'鐘守イリス',art:0},
   {id:'smith',...point(9,12),name:'鍛冶師ガロン',art:1},
@@ -20,18 +21,19 @@ export const JOBS={
  warrior:{name:'戦士',row:0,hp:120,atk:14,magic:8,speed:156,color:'#d4b27c',skills:['quake','guard','cleave','rally'],desc:'安定した前衛。震地撃で敵を払い、鉄壁で猛攻を受け止める。'},
  mage:{name:'魔法使い',row:2,hp:90,atk:8,magic:16,speed:156,color:'#bb9aef',skills:['fire','light','gravity','nova'],desc:'遠距離から戦場を制圧する魔法職。詠唱とMP管理が勝負を分ける。'},
  healer:{name:'ヒーラー',row:1,hp:100,atk:8,magic:13,speed:156,color:'#e4d2a1',skills:['judgment','heal','grace','blessing'],desc:'回復と聖域で粘り強く戦う。天罰で敵を撃ち抜く支援職。'},
- tank:{name:'タンク',row:0,hp:220,atk:11,magic:6,speed:142,color:'#a7c9d9',skills:['quake','guard','taunt','rally'],desc:'高い耐久力が特徴。回避と鉄壁を併用し、ボスの攻撃を耐え抜く。'},
+ tank:{name:'タンク',row:0,hp:250,atk:15,magic:6,speed:142,color:'#a7c9d9',skills:['quake','guard','taunt','rally'],desc:'戦士とヒーラーをLv.10まで育てると転職可能。高い耐久力と挑発で仲間を守る。'},
  spellsword:{name:'魔剣士',row:3,hp:105,atk:12,magic:12,speed:162,color:'#efaaa5',skills:['cleave','sakura','lunge','guard'],desc:'敵に踏み込み、剣技を連ねる機動型。攻撃はすべて物理。'},
  blind:{name:'心眼',row:3,hp:1,atk:25,magic:10,speed:128,color:'#f2a8c4',skills:['sakura','focus','parry','lunge'],desc:'HP1・狭い視界の高難度職。開眼と桜舞を磨き、Lv50・二章踏破でサムライへ。'},
  samurai:{name:'サムライ',row:3,hp:10,atk:35,magic:15,speed:174,color:'#ffb1cb',skills:['oni','sakura','parry','lunge'],desc:'心眼から覚醒した剣士。HP5を消費する鬼紅桜で敵陣を斬る。'}
 };
+export const isStartingJob=job=>Object.hasOwn(JOBS,job)&&job!=='samurai'&&job!=='tank';
 export const SKILLS={
  cleave:{name:'薙ぎ払い',cost:14,cd:3,cast:.2,icon:0,color:'#e7bd88',range:125,kind:'area'},
  lunge:{name:'踏み込み',cost:10,cd:4,cast:.15,icon:0,color:'#efbba1',range:220,kind:'lunge'},
  parry:{name:'見切り',cost:15,cd:8,cast:.1,icon:10,color:'#dcb6c4',range:55,kind:'parry'},
  rally:{name:'息を整える',cost:20,cd:18,cast:.55,icon:10,color:'#d8c89a',range:60,kind:'rally'},
  taunt:{name:'挑発',cost:14,cd:9,cast:.25,icon:10,color:'#ffbf82',range:380,kind:'taunt'},
- blessing:{name:'加護',cost:30,cd:12,cast:.35,icon:9,color:'#b8e5ca',range:220,kind:'blessing'},
+ blessing:{name:'蘇生の祈り',cost:50,cd:35,cast:1.5,icon:9,color:'#f8dfa3',range:260,kind:'revive'},
  fire:{name:'火球',cost:12,cd:1.2,cast:.22,icon:4,color:'#ffa154',range:540,kind:'shot'},
  light:{name:'雷閃',cost:35,cd:5,cast:.45,icon:5,color:'#8bdcff',range:680,kind:'beam'},
  gravity:{name:'グラヴィティ',cost:65,cd:15,cast:.65,icon:6,color:'#b68aff',range:250,kind:'well'},

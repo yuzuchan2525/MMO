@@ -1,8 +1,23 @@
+#interactionHint {
+ z-index:3;min-height:42px;pointer-events:auto;background:#181c28f2;
+ border-color:#c9a771;color:#ffe5ad;padding:8px 14px;font-size:14px;white-space:normal;
+}
+#fullscreen {
+ position:absolute;right:157px;top:0;white-space:nowrap;min-height:30px;
+ padding:5px 8px;border-color:#b5965c87;background:#121823ea;color:#ffedce;font-size:11px;
+}
+#downHud {
+ position:absolute;top:47%;left:50%;transform:translate(-50%,-50%);max-width:80vw;
+ width:max-content;padding:10px 14px;background:#251621ed;border:1px solid #d2a29d;
+ color:#ffe0dd;text-align:center;font-size:15px;z-index:2;
+}
+.locked-skill .icon { filter:grayscale(.8);opacity:.65 }
 @media (pointer:coarse), (max-width:800px) {
  html, body { overscroll-behavior:none }
  body, #game { height:100dvh }
  #hud { left:max(8px,env(safe-area-inset-left));top:calc(7px + env(safe-area-inset-top)) }
  #right { right:max(8px,env(safe-area-inset-right));top:calc(7px + env(safe-area-inset-top)) }
+ #fullscreen { right:78px;min-height:38px }
  #zone { top:calc(110px + env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right)) }
  .online-world #zone { top:calc(145px + env(safe-area-inset-top)) }
  #partyRoster { top:calc(77px + env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left)) }
@@ -25,7 +40,7 @@
  #skills { display:contents }
  #actions .action,#actions .action.attack { width:100%;height:auto;aspect-ratio:1;order:0 }
  #actions .action small { font-size:8px }
- #interactionHint { bottom:calc(210px + env(safe-area-inset-bottom));pointer-events:none }
+ #interactionHint { bottom:calc(210px + env(safe-area-inset-bottom));max-width:88vw }
  #combatLog { bottom:calc(155px + env(safe-area-inset-bottom)) }
  #game.online-world #realmChat {
   bottom:calc(151px + env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));
@@ -40,6 +55,14 @@
  .panel input:not([type="checkbox"]):not([type="range"]), .panel select, #name { font-size:16px }
  #chatText { font-size:16px }
 }
+@media (max-width:600px) and (orientation:portrait) {
+ #mapButton { width:56px;height:56px;padding:8px }
+ #fullscreen { right:63px }
+ .online-world #zone { top:calc(140px + env(safe-area-inset-top)) }
+ #zone { width:138px }
+ #bossHud { top:calc(208px + env(safe-area-inset-top));height:62px }
+ #combatLog { display:none }
+}
 @media (orientation:landscape) and (max-height:520px) and (max-width:1000px) {
  #hud .portrait { width:46px;height:46px }
  #partyRoster { top:calc(62px + env(safe-area-inset-top));width:144px }
@@ -48,6 +71,6 @@
  #bossHud { top:calc(2px + env(safe-area-inset-top));width:min(42vw,390px);height:72px }
  #actions { grid-template-columns:repeat(3,46px) }
  #stick { width:93px;height:93px }
- #interactionHint { bottom:calc(103px + env(safe-area-inset-bottom)) }
+ #interactionHint { bottom:calc(88px + env(safe-area-inset-bottom));max-width:52vw }
  #game.online-world #realmChat { bottom:calc(127px + env(safe-area-inset-bottom)) }
 }

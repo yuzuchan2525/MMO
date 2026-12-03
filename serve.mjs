@@ -6,12 +6,13 @@ import {gzipSync} from 'node:zlib';
 import {fileURLToPath} from 'node:url';
 import {dirname,extname,relative,resolve,sep} from 'node:path';
 import {World} from './js/engine.mjs';
-import {JOBS,START,TOWN} from './js/data.mjs';
+import {START,TOWN,isStartingJob} from './js/data.mjs';
 import {createRealm} from './realm.mjs';
+import {attachRealmSocket} from './realtime.mjs';
 
 const root=dirname(fileURLToPath(import.meta.url));
 const MAX_ROOMS=32, MAX_PARTY=4, IDLE_LIMIT=60_000;
-const commands=new Set(['attack','dash','skill','potion','interact','travel','stat','buy','equip','forge','mastery','talent','promote','job']);
+const commands=new Set(['attack','dash','skill','potion','interact','travel','stat','buy','equip','forge','mastery','talent','promote','job','learn']);
 const contentTypes={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg','.wav':'audio/wav','.json':'application/json'};
 const playableTypes=new Set(Object.keys(contentTypes));
 const allowedCommand=c=>c&&commands.has(c.type)&&(c.value==null||typeof c.value==='string'&&c.value.length<=24||Number.isInteger(c.value)&&c.value>=0&&c.value<5);
@@ -48,7 +49,7 @@ function snapshot(room,player,from){
  };
 }
 
-export function createGameServer({saveFile,store}={}){
+export function createGameServer({saveFile,store,WebSocketServer}={}){
  const rooms=new Map(),clients=new Map();
  const profiles=store?.profiles??new Map();
  if(saveFile){
@@ -105,6 +106,7 @@ export function createGameServer({saveFile,store}={}){
     });
    }
    world.stepEnemies(1/30);
+   if(world.wiped){world.emit('wipe',{zone:world.zone});world.travel(-1);}
    for(const event of world.events.splice(0))room.events.push({...event,sequence:++room.sequence});
    if(room.events.length>120)room.events.splice(0,room.events.length-120);
   }
@@ -113,7 +115,7 @@ export function createGameServer({saveFile,store}={}){
  const server=createServer(async(req,res)=>{
   try{
    const path=new URL(req.url,'http://localhost').pathname;
-   if(path==='/api/realm/status'&&req.method==='GET')return json(res,200,{online:true,persistent:Boolean(store)});
+   if(path==='/api/realm/status'&&req.method==='GET')return json(res,200,{online:true,persistent:Boolean(store),realtime:Boolean(WebSocketServer)});
    if(req.method==='POST'&&/^\/api\/realm\/(join|tick|social|leave)$/.test(path)){
     const operation=path.split('/').at(-1);
     const {status,body}=realm.route(operation,await parse(req)??{});
@@ -128,7 +130,7 @@ export function createGameServer({saveFile,store}={}){
    }
    if(path==='/api/party/join'&&req.method==='POST'){
     const {name,job,code:requested,profile:existing}=await parse(req)??{};
-    if(!Object.hasOwn(JOBS,job)||job==='samurai'||typeof name!=='string'||typeof requested!=='string')return json(res,400,{error:'名前・職業・部屋コードを確認してください'});
+    if(!isStartingJob(job)||typeof name!=='string'||typeof requested!=='string')return json(res,400,{error:'名前・職業・部屋コードを確認してください'});
     let code=requested.trim().toUpperCase(),room=rooms.get(code);
     if(existing&&(!profiles.has(existing)||typeof existing!=='string'))return json(res,404,{error:'保存したオンラインキャラクターが見つかりません'});
     if(existing&&(legacyProfileInUse(existing)||realm.activeProfile(existing)))return json(res,409,{error:'このキャラクターはすでに入室しています'});
@@ -187,6 +189,11 @@ export function createGameServer({saveFile,store}={}){
    stream.pipe(res);
   }catch(error){if(!res.headersSent)json(res,error.status||(error.code==='ENOENT'?404:400),{error:error.status?error.message:'ページまたはリクエストを読み取れません'});}
  });
+ const closeRealtime=WebSocketServer?attachRealmSocket(server,WebSocketServer,realm.route):null;
+ if(closeRealtime){
+  const close=server.close.bind(server);
+  server.close=callback=>{closeRealtime();return close(callback);};
+ }
  server.on('close',()=>{clearInterval(tick);clearInterval(autosave);realm.close();checkpoint();});
  return server;
 }
@@ -207,7 +214,8 @@ if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
    process.exit(1);
   }
  }
- const server=createGameServer(store?{store}:{saveFile:resolve(process.env.ECLIPSE_SAVE_FILE||'.eclipse-characters.json')});
+ const {WebSocketServer}=await import('ws').catch(()=>({}));
+ const server=createGameServer(store?{store,WebSocketServer}:{WebSocketServer,saveFile:resolve(process.env.ECLIPSE_SAVE_FILE||'.eclipse-characters.json')});
  server.listen(port,host,()=>console.log(`ECLIPSE: http://${host}:${port}`));
  for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{
   if(!store)return;

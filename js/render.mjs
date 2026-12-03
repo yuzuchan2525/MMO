@@ -7,7 +7,7 @@ const sealArt=new Map([
  ['orbit-north',4],['orbit-south',4],['orbit-eye',5]
 ]);
 export class Renderer{
- constructor(canvas,mini){this.c=canvas;this.g=canvas.getContext('2d',{alpha:false});this.m=mini;this.mg=mini.getContext('2d');this.images={};this.fx=[];this.particles=[];this.texts=[];this.shake=0;this.lite=matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches;this.resize();}
+ constructor(canvas,mini){this.c=canvas;this.g=canvas.getContext('2d',{alpha:false});this.m=mini;this.mg=mini.getContext('2d');this.images={};this.fx=[];this.particles=[];this.texts=[];this.shake=0;this.wide=true;this.lite=matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches;this.resize();}
  async load(){await Promise.all(['heroes','enemies','court','icons','blind','dungeon-props','town','crypt','coast','spire','story-atlas','chapter-bosses'].map(async key=>{const im=new Image();im.src='assets/'+key+'.webp';await im.decode();this.images[key]=['dungeon-props','story-atlas','chapter-bosses'].includes(key)?this.cleanProps(im):im;}));}
  resize(){this.w=innerWidth;this.h=innerHeight;this.dpr=Math.min(devicePixelRatio||1,matchMedia('(pointer: coarse)').matches?1.5:2);this.c.width=this.w*this.dpr;this.c.height=this.h*this.dpr;this.zoom=this.w<600?.85:1;}
  event(e){
@@ -118,7 +118,7 @@ export class Renderer{
    if((o.tier??masteryTier(o))===3)this.sigil(0,0,32,'#e9c17d',this.lite?0:t*.5);
    if(o.guard>0)this.sigil(0,-20,45,'#b8d9ff',t);
   }
-  g.save();g.scale(face,1);g.translate(0,o.pose===1?-Math.abs(Math.sin(t*9))*3:0);
+  g.save();if(player&&o.downUntil>0){g.globalAlpha=.48;g.filter='grayscale(1)';}g.scale(face,1);g.translate(0,o.pose===1?-Math.abs(Math.sin(t*9))*3:0);
   if(player&&o.inv>0)g.globalAlpha=.57+Math.abs(Math.sin(t*20))*.43;
   if(o.flash>0)g.filter='brightness(2)';
   g.drawImage(im,...source,-w*.5,-h+3,w,h);g.restore();
@@ -165,7 +165,7 @@ export class Renderer{
      this.storySprite(place.art,place.x,place.y+2,102);
      this.circle(place.x,place.y,21,color,1.5);
     }
-    this.label(place,place.name+' · E',place.id==='gate'?-118:-104,color);
+    this.label(place,place.name,place.id==='gate'?-118:-104,color);
     this.light(place.x,place.y-20,110,color,.24);
    }
    return;
@@ -186,11 +186,11 @@ export class Renderer{
    const art=sealArt.get(seal.id);
    if(art!==undefined)this.storySprite(art,seal.x,seal.y+5,88);
    this.sigil(seal.x,seal.y,37,color,t*.5);
-   this.label(seal,seal.name+' · E',51,color);
+   this.label(seal,seal.name,51,color);
    this.light(seal.x,seal.y,86,color,.3);
   }
  }
- draw(w,dt){if(!this.images.court)return;const g=this.g,p=w.p,t=w.time,partner=w.localParty?w.allies[0]:null;this.zoom=partner?Math.min(1,this.w/610,this.h/580):this.w<600?.85:1;const center=partner?{x:(p.x+partner.x)/2,y:(p.y+partner.y)/2}:p;this.cx=Math.max(0,Math.min(WIDTH-this.w/this.zoom,center.x-this.w/this.zoom/2));this.cy=Math.max(0,Math.min(HEIGHT-this.h/this.zoom,center.y-this.h/this.zoom/2));this.shake=Math.max(0,this.shake-dt*25);g.setTransform(this.dpr,0,0,this.dpr,0,0);g.fillStyle='#080d11';g.fillRect(0,0,this.w,this.h);g.save();g.scale(this.zoom,this.zoom);g.translate(-this.cx+Math.sin(t*80)*this.shake,-this.cy+Math.cos(t*92)*this.shake);
+ draw(w,dt){if(!this.images.court)return;const g=this.g,p=w.p,t=w.time,partner=w.localParty?w.allies[0]:null;const handheld=this.w<650||(this.h<530&&this.w<1100);this.zoom=partner?Math.min(1,this.w/610,this.h/580):handheld?(this.wide?(this.w<this.h?.61:.69):.85):1;const center=partner?{x:(p.x+partner.x)/2,y:(p.y+partner.y)/2}:p;this.cx=Math.max(0,Math.min(WIDTH-this.w/this.zoom,center.x-this.w/this.zoom/2));this.cy=Math.max(0,Math.min(HEIGHT-this.h/this.zoom,center.y-this.h/this.zoom/2));this.shake=Math.max(0,this.shake-dt*25);g.setTransform(this.dpr,0,0,this.dpr,0,0);g.fillStyle='#080d11';g.fillRect(0,0,this.w,this.h);g.save();g.scale(this.zoom,this.zoom);g.translate(-this.cx+Math.sin(t*80)*this.shake,-this.cy+Math.cos(t*92)*this.shake);
  this.ground(w);this.landmarks(w,t);
  for(let i=0;w.zone!==-1&&i<(this.lite?5:10);i++){
   const x=(i%5)*384+250,y=i<5?530:1025;

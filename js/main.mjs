@@ -1,7 +1,8 @@
-import {JOBS,SKILLS,ITEMS,ZONES,PROMOTION_LEVEL,xpGoal,TOWN,objective,isCaster,VERSION,canEnterZone,GATE,START,RECALL,completed} from './data.mjs';
+import {JOBS,SKILLS,ITEMS,ZONES,PROMOTION_LEVEL,xpGoal,TOWN,objective,isCaster,VERSION,canEnterZone,GATE,START,RECALL,completed,isStartingJob,TANK_LEVEL} from './data.mjs';
 import {MAX_RANK,atSmith,canEnterTrial,emberReward,equipmentStat,forgeOffer,trialRegions} from './progression.mjs';
 import {TREE,canUnlock,hasMastery,mastery,skillsFor} from './mastery.mjs';
-import {World,LocalSession,dist} from './engine.mjs';
+import {SPELLBOOK,spellLearned,canBecomeTank,atGuild,jobLevel} from './spells.mjs';
+import {World,LocalSession,dist,downed} from './engine.mjs';
 import {Renderer} from './render.mjs';
 import {OnlineSession,accountCode} from './online.mjs';
 import {Sound} from './sound.mjs';
@@ -9,7 +10,7 @@ const $=id=>document.getElementById(id),SAVE='eclipse-v002-local',PREF='eclipse-
 const read=k=>{try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};
 const write=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v));return true;}catch{return false;}};
 const view=new Renderer($('world'),$('mini')),sound=new Sound();let session=null,chosen='warrior',screen='title',paused=false,keys=new Set(),joy={x:0,y:0},pointer=null,last=0,debt=0,saveClock=0,hudClock=0,modalKind='',assetReady=false,noticeTimer;
-const prefs=read(PREF)||{};sound.enabled=prefs.audio!==false;sound.volume=typeof prefs.volume==='number'?Math.max(0,Math.min(1,prefs.volume)):.35;view.lite=prefs.lite??view.lite;
+const prefs=read(PREF)||{};sound.enabled=prefs.audio!==false;sound.volume=typeof prefs.volume==='number'?Math.max(0,Math.min(1,prefs.volume)):.35;view.lite=prefs.lite??view.lite;view.wide=prefs.wide!==false;
 const icon=(n,cls='icon')=>`<span class="${cls}" style="background-position:${n%4*100/3}% ${Math.floor(n/4)*50}%" aria-hidden="true"></span>`;
 const hero=(row,cls='hero-art')=>`<span class="${cls}" style="background-position:0% ${row*100/3}%" aria-hidden="true"></span>`;
 function note(text){$('notice').textContent=text;clearTimeout(noticeTimer);noticeTimer=setTimeout(()=>$('notice').textContent='',3800);}
@@ -18,17 +19,21 @@ function show(id){screen=id;for(const s of ['title','create','game'])$(s).classL
 function save(){if(session&&!session.online&&!write(SAVE,session.save()))note('保存できませんでした。設定からセーブを書き出してください。');}
 function validSave(){try{const s=read(SAVE);if(!s)return null;const world=World.load(s);world.storedGuest=s.localGuest;return world;}catch{return null;}}
 function updateContinue(){$('continue').disabled=!assetReady||!validSave();}
-function select(job){chosen=job;for(const b of $('classes').children){b.classList.toggle('selected',b.dataset.job===job);b.setAttribute('aria-pressed',String(b.dataset.job===job));}const j=JOBS[job];$('classInfo').textContent=j.desc;$('classMeta').textContent=`HP ${j.hp}　/　MP 100　/　${j.skills.map(s=>SKILLS[s].name).join(' · ')}`;}
-for(const [id,j] of Object.entries(JOBS).filter(([id])=>id!=='samurai')){const b=document.createElement('button');b.type='button';b.dataset.job=id;b.innerHTML=hero(j.row,id==='blind'?'hero-art blind-art':'hero-art')+`<strong>${j.name}</strong>`;b.onclick=()=>select(id);$('classes').append(b);}select(chosen);
+function select(job){chosen=job;for(const b of $('classes').children){b.classList.toggle('selected',b.dataset.job===job);b.setAttribute('aria-pressed',String(b.dataset.job===job));}const j=JOBS[job];$('classInfo').textContent=j.desc;$('classMeta').textContent=`HP ${j.hp}　/　MP 100　/　${j.skills.filter(id=>!SPELLBOOK[job]?.[id]).map(s=>SKILLS[s].name).join(' · ')}`;}
+for(const [id,j] of Object.entries(JOBS).filter(([id])=>isStartingJob(id))){const b=document.createElement('button');b.type='button';b.dataset.job=id;b.innerHTML=hero(j.row,id==='blind'?'hero-art blind-art':'hero-art')+`<strong>${j.name}</strong>`;b.onclick=()=>select(id);$('classes').append(b);}select(chosen);
 let boundJob,rosterKey,gamepadButtons=[];
-const skillSignature=player=>player.job+':'+mastery(player).nodes.join(',');
-function bindSkills(){const p=session.world.p;boundJob=skillSignature(p);$('portrait').innerHTML=hero(JOBS[p.job].row,p.job==='blind'?'portrait-art blind-art':'portrait-art');$('skills').innerHTML='';skillsFor(p).forEach((id,i)=>{const s=SKILLS[id],b=document.createElement('button');b.className=i===4?'action ultimate-action'+(hasMastery(p,'legend')?' legend':hasMastery(p,'ascended')?' ascended':''):'action';b.setAttribute('aria-label',s.name);b.title=`${s.name} / MP ${s.cost} / CT ${s.cd}秒`;b.innerHTML=icon(s.icon)+`<small>${i+1} ${s.name}</small><span class="cool hidden"></span>`;bindAction(b,()=>command('skill',i));$('skills').append(b);});}
+const skillSignature=player=>player.job+':'+mastery(player).nodes.join(',')+':'+(player.learnedSpells||[]).join(',');
+function bindSkills(){const p=session.world.p;boundJob=skillSignature(p);$('portrait').innerHTML=hero(JOBS[p.job].row,p.job==='blind'?'portrait-art blind-art':'portrait-art');$('skills').innerHTML='';skillsFor(p).forEach((id,i)=>{const s=SKILLS[id],b=document.createElement('button');b.className=i===4?'action ultimate-action'+(hasMastery(p,'legend')?' legend':hasMastery(p,'ascended')?' ascended':''):'action';b.classList.toggle('locked-skill',!spellLearned(p,id));b.setAttribute('aria-label',s.name);b.title=`${s.name} / MP ${s.cost} / CT ${s.cd}秒`;b.innerHTML=icon(s.icon)+`<small>${i+1} ${s.name}</small><span class="cool hidden"></span>`;bindAction(b,()=>command('skill',i));$('skills').append(b);});}
 function beginSession(next){if(!assetReady)return;session=next;next.world.freshRuns=true;gamepadButtons=[];rosterKey=null;$('logLines').replaceChildren();$('chatLines').replaceChildren();$('chatText').value='';$('game').classList.toggle('online-world',Boolean(next.online));$('combatLog').classList.add('hidden');$('game').classList.toggle('local-party',Boolean(next.guest));view.resize();view.fx=[];view.particles=[];view.texts=[];view.shake=0;paused=false;debt=0;show('game');bindSkills();sound.start(musicTrack());note(objective(session.world));updateHUD();save();}
 function musicTrack(){return screen==='game'&&session?.world.zone>=0?'battle':'home';}
 function begin(world){beginSession(new LocalSession(world));}
 $('new').onclick=()=>{sound.start('home');if(read(SAVE)){openModal('新しい冒険', '<p>現在の冒険は新しいキャラクターで開始すると上書きされます。必要なら先に設定からセーブを書き出してください。</p><button id="confirmNew" class="primary">キャラクターを作成する</button>');$('confirmNew').onclick=()=>{closeModal();show('create');};}else show('create');};
 $('start').onclick=()=>begin(new World($('name').value,chosen,Date.now()));$('back').onclick=()=>show('title');$('continue').onclick=()=>{const w=validSave();if(w)begin(w);};
-function command(type,value,seat=1){sound.enabled&&sound.unlock();if(screen!=='game'||paused)return;session.send(type,value,seat);}
+function command(type,value,seat=1){sound.enabled&&sound.unlock();if(screen!=='game'||paused||downed(session.world.p)&&seat===1)return;
+ if(type==='skill'&&!spellLearned(actorFor(seat),skillsFor(actorFor(seat))[value])){
+  note('未習得です。町の職業の祭壇で魔導書を入手できます。');return;
+ }
+ session.send(type,value,seat);}
 function bindAction(button,activate){
  let lastTouch=-Infinity;
  button.onpointerdown=event=>{
@@ -42,6 +47,22 @@ function bindAction(button,activate){
  };
 }
 for(const action of ['attack','dash','interact','potion'])bindAction($(action),()=>command(action));
+bindAction($('interactionHint'),()=>command('interact'));
+function fullscreenHelp(){
+ openModal('全画面で遊ぶ','<p>端末を横向きにし、画面回転ロックを解除してください。</p><p>iPhoneのSafariで全画面ボタンが使えない場合は、共有メニューの「ホーム画面に追加」から起動すると、ブラウザーのバーがない画面で遊べます。</p>');
+}
+$('fullscreen').onclick=async()=>{
+ try{
+  if(document.fullscreenElement){await document.exitFullscreen();return;}
+  if(!document.documentElement.requestFullscreen){fullscreenHelp();return;}
+  await document.documentElement.requestFullscreen();
+  try{await window.screen.orientation?.lock?.('landscape');}catch{}
+ }catch{fullscreenHelp();}
+};
+document.addEventListener('fullscreenchange',()=>{
+ $('fullscreen').textContent=document.fullscreenElement?'全画面を終了':'全画面';
+ view.resize();
+});
 function openModal(title,html,kind=''){resetInput();paused=true;modalKind=kind;$('modal').dataset.section=kind;$('panelTitle').textContent=title;$('panelBody').innerHTML=html;$('modal').classList.remove('hidden');$('close').focus();}
 function closeModal(){$('modal').classList.add('hidden');paused=false;modalKind='';resetInput();if(screen==='game')$('stats').focus();}
 $('close').onclick=closeModal;
@@ -64,7 +85,7 @@ $('localParty').onclick=()=>{
  };
 };
 function jobOptions(selected='warrior'){
- return Object.entries(JOBS).filter(([key])=>key!=='samurai').map(([key,job])=>
+ return Object.entries(JOBS).filter(([key])=>isStartingJob(key)).map(([key,job])=>
   `<option value="${key}" ${key===selected?'selected':''}>${job.name}</option>`).join('');
 }
 function addLog(text){
@@ -133,9 +154,10 @@ $('online').onclick=()=>{
   if(sound.enabled){sound.unlock();sound.start('home');}
   try{
    const status=await fetch('./api/realm/status',{signal:AbortSignal.timeout(5000)});
-   if(!status.ok||!(await status.json()).online)throw Error('共有ワールドにはゲームサーバーが必要です。タイトルからソロで遊べます。');
+   const capabilities=status.ok?await status.json():null;
+   if(!capabilities?.online)throw Error('共有ワールドにはゲームサーバーが必要です。タイトルからソロで遊べます。');
    sound.start('home');
-   const next=await OnlineSession.join(name,job,profile);
+   const next=await OnlineSession.join(name,job,profile,capabilities.realtime);
    if(!result.isConnected||modalKind!=='join'||!assetReady){next.leave();return;}
    write(ONLINE_PROFILE,next.profile);closeModal();beginSession(next);
   }catch(error){
@@ -214,9 +236,10 @@ function partyTabs(seat){
 function bindPartyTabs(render){
  $('panelBody').querySelectorAll('[data-seat]').forEach(button=>button.onclick=()=>render(Number(button.dataset.seat)));
 }
-function stats(seat=1){const w=session.world,p=actorFor(seat);openModal('育成',partyTabs(seat)+`<div class="growth-nav"><button id="openTree">スキルツリー・奥義</button></div><div class="character-summary">${hero(JOBS[p.job].row,p.job==='blind'?'hero-art blind-art':'hero-art')}<div><p class="area-status">Lv. ${p.lv}</p><h3>${JOBS[p.job].name}</h3><p>${JOBS[p.job].desc}</p><strong>振り分け可能 ${p.pt} pt</strong></div></div>`+Object.entries(isCaster(p.job)?{magic:'魔力',maxmp:'最大MP',maxhp:'最大HP'}:{atk:'物理強化',maxhp:'最大HP',crit:'会心'}).map(([k,label])=>`<div class="statrow"><span>${label} <small>${p.alloc[k]} pt</small></span><button data-stat="${k}" ${!w.as(p,()=>w.canTrain(k))?'disabled':''}>＋</button></div>`).join('')+`<p>通常攻撃 ${w.as(p,()=>w.damage('attack'))} / 魔力 ${p.magic+w.as(p,()=>w.bonus('magic'))}<br>${isCaster(p.job)?'最大MPは1ptで+10。MPの自然回復も少し速くなります。':'物理は振るほど上昇幅が緩やかになります。会心率は最大30%。'}</p>`+(p.job==='blind'?`<p>心眼の覚醒：各10ptで修得。両方修得し、Lv${PROMOTION_LEVEL}に到達して心眼で第二章のボスを倒すと転職できます。</p><button data-talent="sight" ${p.talents.sight||p.pt<10?'disabled':''}>開眼の極意 ${p.talents.sight?'修得済':'10pt'}</button> <button data-talent="speed" ${p.talents.speed||p.pt<10?'disabled':''}>歩法の極意 ${p.talents.speed?'修得済':'10pt'}</button><p><button id="promote" ${!w.as(p,()=>w.canPromote())?'disabled':''}>サムライへ転職</button></p>`:'')+`<div class="skill-list">${JOBS[p.job].skills.map(id=>{const s=SKILLS[id];return `<div class="item">${icon(s.icon)}<div>${s.name}<small>MP ${s.cost} / CT ${s.cd}秒 / 詠唱 ${s.cast}秒</small></div></div>`;}).join('')}</div>`,'stats');
+function stats(seat=1){const w=session.world,p=actorFor(seat);openModal('育成',partyTabs(seat)+`<div class="growth-nav"><button id="openTree">スキルツリー・奥義</button> ${SPELLBOOK[p.job]?'<button id="openSpells">魔導書</button>':''}</div><div class="character-summary">${hero(JOBS[p.job].row,p.job==='blind'?'hero-art blind-art':'hero-art')}<div><p class="area-status">Lv. ${p.lv}</p><h3>${JOBS[p.job].name}</h3><p>${JOBS[p.job].desc}</p><strong>振り分け可能 ${p.pt} pt</strong></div></div>`+Object.entries(isCaster(p.job)?{magic:'魔力',maxmp:'最大MP',maxhp:'最大HP'}:{atk:'物理強化',maxhp:'最大HP',crit:'会心'}).map(([k,label])=>`<div class="statrow"><span>${label} <small>${p.alloc[k]} pt</small></span><button data-stat="${k}" ${!w.as(p,()=>w.canTrain(k))?'disabled':''}>＋</button></div>`).join('')+`<p>通常攻撃 ${w.as(p,()=>w.damage('attack'))} / 魔力 ${p.magic+w.as(p,()=>w.bonus('magic'))}<br>${isCaster(p.job)?'最大MPは1ptで+10。MPの自然回復も少し速くなります。':'物理は振るほど上昇幅が緩やかになります。会心率は最大30%。'}</p>`+(p.job==='blind'?`<p>心眼の覚醒：各10ptで修得。両方修得し、Lv${PROMOTION_LEVEL}に到達して心眼で第二章のボスを倒すと転職できます。</p><button data-talent="sight" ${p.talents.sight||p.pt<10?'disabled':''}>開眼の極意 ${p.talents.sight?'修得済':'10pt'}</button> <button data-talent="speed" ${p.talents.speed||p.pt<10?'disabled':''}>歩法の極意 ${p.talents.speed?'修得済':'10pt'}</button><p><button id="promote" ${!w.as(p,()=>w.canPromote())?'disabled':''}>サムライへ転職</button></p>`:'')+`<div class="skill-list">${JOBS[p.job].skills.map(id=>{const s=SKILLS[id];return `<div class="item">${icon(s.icon)}<div>${s.name}<small>MP ${s.cost} / CT ${s.cd}秒 / 詠唱 ${s.cast}秒</small></div></div>`;}).join('')}</div>`,'stats');
  bindPartyTabs(stats);
  $('openTree').onclick=()=>skillTree(seat);
+ if($('openSpells'))$('openSpells').onclick=()=>spellShop(seat);
  $('panelBody').querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>menuAction('stat',b.dataset.stat,()=>stats(seat),seat));
  $('panelBody').querySelectorAll('[data-talent]').forEach(b=>b.onclick=()=>menuAction('talent',b.dataset.talent,()=>stats(seat),seat));
  if($('promote'))$('promote').onclick=()=>menuAction('promote',undefined,()=>stats(seat),seat);
@@ -290,6 +313,19 @@ function gear(seat=1,tab='weapon'){
   player.owned.includes(button.dataset.item)?'equip':'buy',button.dataset.item,()=>gear(seat,tab),seat));
  $('panelBody').querySelectorAll('[data-forge]').forEach(button=>button.onclick=()=>menuAction('forge',button.dataset.forge,()=>gear(seat,tab),seat));
 }
+function spellShop(seat=1){
+ const p=actorFor(seat),world=session.world,offers=SPELLBOOK[p.job]||{};
+ openModal('魔導書',partyTabs(seat)+`<p>${atGuild(p,world.zone)?'所持金 '+p.gold+' G':'購入は宵鐘の町の職業の祭壇で行えます。'}</p>
+ <div class="skill-list">${Object.entries(offers).map(([id,offer])=>{
+  const skill=SKILLS[id],learned=spellLearned(p,id);
+  return `<div class="item">${icon(skill.icon)}<div><strong>${skill.name}</strong>
+   <small>Lv.${offer.level} · ${offer.gold} G · MP ${skill.cost}</small>${skill.kind==='revive'?'<small>範囲内の戦闘不能者1人をHP50%で蘇生</small>':''}</div>
+   <button data-learn="${id}" ${learned||!atGuild(p,world.zone)||p.lv<offer.level||p.gold<offer.gold?'disabled':''}>${learned?'習得済み':'購入・習得'}</button></div>`;
+ }).join('')}</div><button id="backJobs">職業一覧へ</button>`,'spells');
+ $('backJobs').onclick=()=>jobAltar(seat);
+ $('panelBody').querySelectorAll('[data-learn]').forEach(button=>button.onclick=()=>
+  menuAction('learn',button.dataset.learn,()=>spellShop(seat),seat));
+}
 function storyDialogue(event){
  const seat=event.audience==='local-two'?2:1;
  if(event.kind==='shop'){gear(seat);return;}
@@ -301,12 +337,14 @@ function storyDialogue(event){
 function jobAltar(seat=1){
  const p=actorFor(seat);
  openModal('職業の祭壇',`<p>名前・装備・遺物・物語は共有されます。各職のレベルと能力振りは個別に保存されます。</p>
+  ${SPELLBOOK[p.job]?'<button id="altarSpells">魔導書を見る</button>':''}
   <div class="job-list">${Object.entries(JOBS).map(([key,job])=>{
-   const current=p.job===key,locked=key==='samurai'&&!p.samuraiUnlocked;
+   const current=p.job===key,locked=key==='samurai'&&!p.samuraiUnlocked||key==='tank'&&!canBecomeTank(p);
    const level=current?p.lv:p.jobBuilds[key]?.lv;
    return `<button data-job-change="${key}" ${current||locked?'disabled':''}>${hero(job.row,key==='blind'?'hero-art blind-art':'hero-art')}
-   <div><strong>${job.name}</strong><small>${locked?'心眼の修行で解放':current?'現在の職 · Lv.'+level:level?'Lv.'+level:'未修得 · Lv.1から'}</small></div></button>`;
+   <div><strong>${job.name}</strong><small>${locked?(key==='tank'?`戦士 ${jobLevel(p,'warrior')}/${TANK_LEVEL} · ヒーラー ${jobLevel(p,'healer')}/${TANK_LEVEL}`:'心眼の修行で解放'):current?'現在の職 · Lv.'+level:level?'Lv.'+level:'未修得 · Lv.1から'}</small></div></button>`;
   }).join('')}</div>`,'jobs');
+ if($('altarSpells'))$('altarSpells').onclick=()=>spellShop(seat);
  $('panelBody').querySelectorAll('[data-job-change]').forEach(button=>button.onclick=()=>{
   closeModal();command('job',button.dataset.jobChange,seat);
  });
@@ -385,7 +423,7 @@ function exportSave(){save();const blob=new Blob([JSON.stringify(session.save(),
 function settings(){
  if(session.online){
   openModal('オンライン設定',`<p>${studioWorld?'開発ワールド':'共有ワールド'} · 宵鐘の町</p><p>キャラクターと物語の進行はサーバーに保存されます。</p>
-  <label><input type="checkbox" id="audioEnabled" ${sound.enabled?'checked':''}> BGM・効果音</label><label>音量 <input type="range" id="volume" min="0" max="1" step=".05" value="${sound.volume}"></label><label><input type="checkbox" id="lite" ${view.lite?'checked':''}> 演出を軽減</label><section class="account-settings"><h3>アカウントの引き継ぎ</h3>
+  <label><input type="checkbox" id="audioEnabled" ${sound.enabled?'checked':''}> BGM・効果音</label><label>音量 <input type="range" id="volume" min="0" max="1" step=".05" value="${sound.volume}"></label><label><input type="checkbox" id="lite" ${view.lite?'checked':''}> 演出を軽減</label><label><input type="checkbox" id="wideView" ${view.wide?'checked':''}> スマホで視野を広げる</label><section class="account-settings"><h3>アカウントの引き継ぎ</h3>
   <p>別の端末で同じキャラを使う場合はコードを保管してください。コードを知っている人はこのキャラで入場できます。</p>
   <button id="copyAccountCode">引き継ぎコードをコピー</button>
   <button id="showAccountCode">コードを表示</button>
@@ -407,14 +445,14 @@ function settings(){
   $('leaveParty').onclick=()=>{session.leave();session=null;closeModal();show('title');sound.start('home');updateContinue();};
   return;
  }
- openModal('設定・セーブ',`<label><input type="checkbox" id="audioEnabled" ${sound.enabled?'checked':''}> BGM・効果音</label><label>音量 <input type="range" id="volume" min="0" max="1" step=".05" value="${sound.volume}"></label><label><input type="checkbox" id="lite" ${view.lite?'checked':''}> 演出を軽減（画面振動OFF・粒子を削減）</label><p>冒険は10秒ごとに自動保存されます。</p><button id="export">セーブを書き出す</button> <label class="file-label">セーブを読み込む<input id="import" type="file" accept="application/json,.json"></label><p id="saveResult" role="status"></p><button id="returnTitle">保存してタイトルへ</button><p>${VERSION} · ソロプレイ</p>`,'settings');bindAudioSettings();$('export').onclick=exportSave;$('import').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>100000)throw Error('ファイルが大きすぎます');const data=JSON.parse(await file.text()),w=World.load(data);w.storedGuest=data.localGuest;w.freshRuns=true;session=new LocalSession(w,session.guest?LocalSession.loadGuest(data):null);$('game').classList.toggle('local-party',Boolean(session.guest));save();bindSkills();$('saveResult').textContent='読み込みました';view.fx=[];view.particles=[];updateHUD();}catch(error){$('saveResult').textContent='読み込み失敗：'+error.message;}};$('returnTitle').onclick=()=>{save();closeModal();show('title');sound.start('home');updateContinue();};}
+ openModal('設定・セーブ',`<label><input type="checkbox" id="audioEnabled" ${sound.enabled?'checked':''}> BGM・効果音</label><label>音量 <input type="range" id="volume" min="0" max="1" step=".05" value="${sound.volume}"></label><label><input type="checkbox" id="lite" ${view.lite?'checked':''}> 演出を軽減（画面振動OFF・粒子を削減）</label><label><input type="checkbox" id="wideView" ${view.wide?'checked':''}> スマホで視野を広げる</label><p>冒険は10秒ごとに自動保存されます。</p><button id="export">セーブを書き出す</button> <label class="file-label">セーブを読み込む<input id="import" type="file" accept="application/json,.json"></label><p id="saveResult" role="status"></p><button id="returnTitle">保存してタイトルへ</button><p>${VERSION} · ソロプレイ</p>`,'settings');bindAudioSettings();$('export').onclick=exportSave;$('import').onchange=async e=>{try{const file=e.target.files[0];if(!file)return;if(file.size>100000)throw Error('ファイルが大きすぎます');const data=JSON.parse(await file.text()),w=World.load(data);w.storedGuest=data.localGuest;w.freshRuns=true;session=new LocalSession(w,session.guest?LocalSession.loadGuest(data):null);$('game').classList.toggle('local-party',Boolean(session.guest));save();bindSkills();$('saveResult').textContent='読み込みました';view.fx=[];view.particles=[];updateHUD();}catch(error){$('saveResult').textContent='読み込み失敗：'+error.message;}};$('returnTitle').onclick=()=>{save();closeModal();show('title');sound.start('home');updateContinue();};}
 function bindAudioSettings(){
  const update=()=>{
   sound.set($('audioEnabled').checked,Number($('volume').value));
-  view.lite=$('lite').checked;
-  write(PREF,{audio:sound.enabled,volume:sound.volume,lite:view.lite});
+  view.lite=$('lite').checked;view.wide=$('wideView').checked;
+  write(PREF,{audio:sound.enabled,volume:sound.volume,lite:view.lite,wide:view.wide});
  };
- for(const id of ['audioEnabled','volume','lite'])$(id).oninput=update;
+ for(const id of ['audioEnabled','volume','lite','wideView'])$(id).oninput=update;
 }
 $('settings').onclick=settings;
 function updateInteraction(world){
@@ -423,8 +461,10 @@ function updateInteraction(world){
   {...GATE,name:'東の祭壇'}
  ];
  const nearest=places.filter(place=>dist(place,world.p)<105).sort((a,b)=>dist(a,world.p)-dist(b,world.p))[0];
- $('interactionHint').classList.toggle('hidden',!nearest);
- $('interactionHint').textContent=nearest?'E　'+nearest.name:'';
+ const label=nearest?nearest.id&&['warden','smith','inn'].includes(nearest.id)?nearest.name+'に話す':nearest.name+'を調べる':'';
+ const hint=$('interactionHint');
+ hint.classList.toggle('hidden',!nearest||downed(world.p));
+ hint.textContent=label;
 }
 function updateRoster(world){
  const party=world.realm?.party;
@@ -447,7 +487,13 @@ function updateRoster(world){
  });
  $('lastResult').disabled=!world.party().some(player=>player.lastResult);
 }
-function updateHUD(){if(!session)return;const w=session.world,p=w.p;updateInteraction(w);updateRoster(w);if(w.realm){const scope=$('chatScope'),input=$('chatText');scope.options[0].disabled=w.zone!==-1;scope.options[1].disabled=!w.realm.party;if(scope.selectedOptions[0]?.disabled)scope.value=w.zone===-1?'town':'party';input.disabled=w.zone!==-1&&!w.realm.party;} $('game').classList.toggle('in-town',w.zone===-1);$('playerName').title=$('playerName').textContent=`${p.name} · Lv.${p.lv} ${JOBS[p.job].name}`;for(const [key,current,max] of [['hp',p.hp,p.maxhp],['mp',p.mp,p.maxmp],['xp',p.xp,xpGoal(p.lv)]]){$(key+'bar').style.width=Math.max(0,Math.min(100,current/max*100))+'%';$(key+'text').textContent=key.toUpperCase()+' '+Math.ceil(current)+' / '+max;}$('zoneName').textContent=w.zone===-1?TOWN.name:ZONES[w.zone].name+(w.trial?' · 深蝕の試練':'');$('game').classList.toggle('trial-run',Boolean(w.trial));$('partyInfo').textContent=session.online?(session.status||`町 ${w.realm.townPopulation}人 · ワールド ${w.realm.population}人`):'';$('quest').textContent=objective(w);const boss=w.enemies.find(e=>e.boss&&e.hp>0);$('bossHud').classList.toggle('hidden',!boss);if(boss){$('bossName').textContent=ZONES[w.zone].boss;$('bossEmblem').dataset.zone=w.zone;$('bossPhase').textContent=boss.duelAt!==undefined?'再戦':boss.phase===2?'第二形態':'第一形態';$('bossbar').style.width=boss.hp/boss.max*100+'%';$('bosstext').textContent=Math.ceil(boss.hp).toLocaleString('ja-JP')+' / '+boss.max.toLocaleString('ja-JP');}$('potionCount').textContent=`回復薬 ${p.potions} · R`;$('dashCool').textContent=p.dash>0?p.dash.toFixed(1):'';$('dashCool').classList.toggle('hidden',p.dash<=0);[...$('skills').children].forEach((b,i)=>{const id=skillsFor(p)[i],s=SKILLS[id],cd=p.cool[id]||0,c=b.querySelector('.cool');c.textContent=cd>0?cd.toFixed(1):'MP不足';c.classList.toggle('hidden',cd<=0&&p.mp>=s.cost);});$('castbar').classList.toggle('hidden',!p.cast);if(p.cast){$('castLabel').textContent=SKILLS[p.cast.id].name+(p.job==='mage'||p.job==='healer'?' · 詠唱':' · 構え');$('castFill').style.width=(1-p.cast.left/SKILLS[p.cast.id].cast)*100+'%';}}
+function updateHUD(){if(!session)return;const w=session.world,p=w.p;updateInteraction(w);updateRoster(w);
+ const remaining=Math.max(0,Math.ceil((p.downUntil||0)-w.time));
+ $('downHud').classList.toggle('hidden',!downed(p));
+ $('downHud').textContent=downed(p)?'戦闘不能 · 入口での復活まで '+remaining+'秒':'';
+ const coreControls=['attack','dash','potion','interact'];
+ for(const id of coreControls)$(id).disabled=downed(p);
+ if(w.realm){const scope=$('chatScope'),input=$('chatText');scope.options[0].disabled=w.zone!==-1;scope.options[1].disabled=!w.realm.party;if(scope.selectedOptions[0]?.disabled)scope.value=w.zone===-1?'town':'party';input.disabled=w.zone!==-1&&!w.realm.party;} $('game').classList.toggle('in-town',w.zone===-1);$('playerName').title=$('playerName').textContent=`${p.name} · Lv.${p.lv} ${JOBS[p.job].name}`;for(const [key,current,max] of [['hp',p.hp,p.maxhp],['mp',p.mp,p.maxmp],['xp',p.xp,xpGoal(p.lv)]]){$(key+'bar').style.width=Math.max(0,Math.min(100,current/max*100))+'%';$(key+'text').textContent=key.toUpperCase()+' '+Math.ceil(current)+' / '+max;}$('zoneName').textContent=w.zone===-1?TOWN.name:ZONES[w.zone].name+(w.trial?' · 深蝕の試練':'');$('game').classList.toggle('trial-run',Boolean(w.trial));$('partyInfo').textContent=session.online?(session.status||`町 ${w.realm.townPopulation}人 · ワールド ${w.realm.population}人`):'';$('quest').textContent=objective(w);const boss=w.enemies.find(e=>e.boss&&e.hp>0);$('bossHud').classList.toggle('hidden',!boss);if(boss){$('bossName').textContent=ZONES[w.zone].boss;$('bossEmblem').dataset.zone=w.zone;$('bossPhase').textContent=boss.duelAt!==undefined?'再戦':boss.phase===2?'第二形態':'第一形態';$('bossbar').style.width=boss.hp/boss.max*100+'%';$('bosstext').textContent=Math.ceil(boss.hp).toLocaleString('ja-JP')+' / '+boss.max.toLocaleString('ja-JP');}$('potionCount').textContent=`回復薬 ${p.potions} · R`;$('dashCool').textContent=p.dash>0?p.dash.toFixed(1):'';$('dashCool').classList.toggle('hidden',p.dash<=0);[...$('skills').children].forEach((b,i)=>{const id=skillsFor(p)[i],s=SKILLS[id],cd=p.cool[id]||0,c=b.querySelector('.cool');b.disabled=downed(p);const locked=!spellLearned(p,id);c.textContent=locked?'未習得':cd>0?cd.toFixed(1):'MP不足';c.classList.toggle('hidden',!locked&&cd<=0&&p.mp>=s.cost);});$('castbar').classList.toggle('hidden',!p.cast);if(p.cast){$('castLabel').textContent=SKILLS[p.cast.id].name+(p.job==='mage'||p.job==='healer'?' · 詠唱':' · 構え');$('castFill').style.width=(1-p.cast.left/SKILLS[p.cast.id].cast)*100+'%';}}
 window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(e.code==='Escape'){if(!$('modal').classList.contains('hidden'))closeModal();else if(screen==='game')settings();return;}if(screen!=='game'||paused)return;if(!e.repeat&&session.online&&e.code==='Enter'){e.preventDefault();$('chatText').focus();return;}if(!e.repeat&&e.code==='KeyM'){travelMap();return;}if(!e.repeat&&e.code==='KeyJ'){journal();return;}if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;
 if(session.guest){
  const secondary={Enter:['attack'],KeyU:['skill',0],KeyI:['skill',1],KeyO:['skill',2],KeyP:['skill',3],ShiftRight:['dash'],ControlRight:['interact'],Backspace:['potion']};
@@ -469,5 +515,8 @@ function guestInput(){
  for(const [key,axis] of [['x',0],['y',1]])if(Math.abs(pad.axes[axis]||0)>.19)arrows[key]=pad.axes[axis];
  return arrows;
 }
-function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(session&&screen==='game'){if((!paused||session.online)&&!document.hidden){debt+=dt;const input={x:joy.x+(keys.has('KeyD')||!session.guest&&keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||!session.guest&&keys.has('ArrowLeft')?1:0),y:joy.y+(keys.has('KeyS')||!session.guest&&keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||!session.guest&&keys.has('ArrowUp')?1:0)};const second=session.guest?guestInput():undefined;while(debt>=1/60){session.tick(1/60,paused?{x:0,y:0}:input,second);debt-=1/60;}for(const e of session.drain()){if(e.type==='chat')addChat(e);else if(e.type==='notice'){addLog(e.text);if(e.audience!=='local-two')note(e.text);}else if(e.type==='sound')sound.cue(e.name);else if(e.type==='dialogue')storyDialogue(e);else if(e.type==='zone'){view.fx=[];view.particles=[];view.texts=[];view.shake=0;sound.start(musicTrack());$('combatLog').classList.toggle('hidden',session.world.zone===-1);save();}else if(e.type==='result'){save();showResult(e.results);}else if(e.type==='clear')save();else view.event(e);}saveClock+=dt;if(saveClock>=10){save();saveClock=0;}}if(session.online){if(modalKind==='recruitment')refreshBoard(session.world);const p=session.world.p;const signature=JSON.stringify([p.job,p.pt,p.gold,p.owned,p.gear,p.talents,p.relics,p.forge,p.masteries,session.world.zone,session.world.progress[1].clear]);if(session.menuSignature!==signature){session.menuSignature=signature;if(modalKind==='stats')stats();if(modalKind==='tree')skillTree();if(modalKind==='gear')gear(1,gearTab);}}if(boundJob!==skillSignature(session.world.p))bindSkills();view.draw(session.online?session.display(dt):session.world,paused&&!session.online?0:dt);hudClock+=dt;if(hudClock>.1){updateHUD();hudClock=0;}}requestAnimationFrame(frame);}
+function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(session&&screen==='game'){if((!paused||session.online)&&!document.hidden){debt+=dt;const input={x:joy.x+(keys.has('KeyD')||!session.guest&&keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||!session.guest&&keys.has('ArrowLeft')?1:0),y:joy.y+(keys.has('KeyS')||!session.guest&&keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||!session.guest&&keys.has('ArrowUp')?1:0)};const second=session.guest?guestInput():undefined;while(debt>=1/60){session.tick(1/60,paused?{x:0,y:0}:input,second);debt-=1/60;}for(const e of session.drain()){if(e.type==='wipe'){
+ openModal('挑戦終了','<p>パーティが全滅しました。宵鐘の町に帰還しました。</p><button id="wipeDone" class="primary">町に戻る</button>','wipe');
+ $('wipeDone').onclick=closeModal;
+ }else if(e.type==='chat')addChat(e);else if(e.type==='notice'){addLog(e.text);if(e.audience!=='local-two')note(e.text);}else if(e.type==='sound')sound.cue(e.name);else if(e.type==='dialogue')storyDialogue(e);else if(e.type==='zone'){view.fx=[];view.particles=[];view.texts=[];view.shake=0;sound.start(musicTrack());$('combatLog').classList.toggle('hidden',session.world.zone===-1);save();}else if(e.type==='result'){save();showResult(e.results);}else if(e.type==='clear')save();else view.event(e);}saveClock+=dt;if(saveClock>=10){save();saveClock=0;}}if(session.online){if(modalKind==='recruitment')refreshBoard(session.world);const p=session.world.p;const signature=JSON.stringify([p.job,p.pt,p.gold,p.owned,p.gear,p.talents,p.relics,p.forge,p.masteries,p.learnedSpells,p.lv,session.world.zone,session.world.progress[1].clear]);if(session.menuSignature!==signature){session.menuSignature=signature;if(modalKind==='stats')stats();if(modalKind==='tree')skillTree();if(modalKind==='spells')spellShop();if(modalKind==='gear')gear(1,gearTab);}}if(boundJob!==skillSignature(session.world.p))bindSkills();view.draw(session.online?session.display(dt):session.world,paused&&!session.online?0:dt);hudClock+=dt;if(hudClock>.1){updateHUD();hudClock=0;}}requestAnimationFrame(frame);}
 view.load().then(()=>{assetReady=true;$('loading').textContent='準備完了';$('new').disabled=false;$('online').disabled=false;$('localParty').disabled=false;updateContinue();}).catch(e=>{$('loading').textContent='素材を読み込めません。HTTPサーバーから起動してください。';console.error(e);});$('new').disabled=true;$('online').disabled=true;$('localParty').disabled=true;updateContinue();requestAnimationFrame(frame);

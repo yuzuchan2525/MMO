@@ -7,9 +7,11 @@ export function accountCode(value){
 }
 
 export class OnlineSession{
- static async join(name,job,profile){
+ static async join(name,job,profile,realtime=true){
   const result=await OnlineSession.request('join',{name,job,profile});
-  return new OnlineSession(result);
+  const session=new OnlineSession(result);
+  if(realtime)session.connectRealtime();
+  return session;
  }
  static async request(route,body){
   const response=await fetch('./api/realm/'+route,{
@@ -28,13 +30,32 @@ export class OnlineSession{
   this.accept(state);
  }
  accept(state,sentAt=performance.now()){
-  const {events,sequence,...world}=state;
+  const {events:received,sequence,...world}=state;
+  const events=received.filter(event=>!Number.isSafeInteger(event.sequence)||event.sequence>(this.sequence??-1));
   this.events.push(...events);this.sequence=sequence;
-  const transition=this.world.zone!==world.zone||events.some(event=>event.type==='zone');
+  const transition=this.world.zone!==world.zone||events.some(event=>event.type==='zone'||event.type==='revive');
   if(transition){this.displayPositions?.clear();this.world.walls=makeWalls(world.zone);this.displayTime=0;}
   const now=performance.now();
   this.prediction.reconcile(world.p,(sentAt+now)/2,now,transition);
   Object.assign(this.world,world);
+ }
+ connectRealtime(){
+  if(typeof WebSocket!=='function')return;
+  try{
+   const address=new URL('./api/realm/socket',window.location.href);
+   address.protocol=address.protocol==='https:'?'wss:':'ws:';
+   const socket=new WebSocket(address);
+   this.socket=socket;
+   socket.onmessage=event=>{
+    try{
+     const {state,sentAt}=JSON.parse(event.data);
+     if(!this.closed&&state&&Number.isFinite(sentAt)){
+      this.accept(state,sentAt);this.status='';
+     }
+    }catch{socket.close();}
+   };
+   socket.onclose=()=>{if(this.socket===socket)this.socket=null;};
+  }catch{}
  }
  send(type,value){
   if(this.closed||this.queue.length>=8)return;
@@ -52,12 +73,17 @@ export class OnlineSession{
   if(this.elapsed>=.067||directionChanged||this.queue.length)this.transmit();
  }
  transmit(){
-  if(this.closed||this.busy||this.elapsed<.05)return;
-  this.elapsed=0;this.busy=true;
+  if(this.closed||this.elapsed<.05)return;
+  const realtime=this.socket?.readyState===1;
+  if(realtime?this.socket.bufferedAmount>8192:this.busy)return;
+  this.elapsed=0;
   this.sentInput=this.input;
   const sentAt=performance.now();
-  OnlineSession.request('tick',{token:this.token,from:this.sequence,...this.sentInput,commands:this.queue.splice(0)})
-   .then(state=>{if(!this.closed){this.accept(state,sentAt);this.status='';}})
+  const packet={token:this.token,from:this.sequence,...this.sentInput,commands:this.queue.splice(0)};
+  if(realtime){this.socket.send(JSON.stringify({...packet,sentAt}));return;}
+  this.busy=true;
+  OnlineSession.request('tick',packet)
+   .then(state=>{if(!this.closed&&this.socket?.readyState!==1){this.accept(state,sentAt);this.status='';}})
    .catch(error=>{this.status=error.message;})
    .finally(()=>{this.busy=false;});
  }
@@ -84,6 +110,7 @@ export class OnlineSession{
  drain(){return this.events.splice(0);}
  leave(){
   this.closed=true;
+  this.socket?.close();
   fetch('./api/realm/leave',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({token:this.token}),keepalive:true}).catch(()=>{});
  }
 }
