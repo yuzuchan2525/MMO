@@ -1,4 +1,4 @@
-import {JOBS,SKILLS,ITEMS,ZONES,STORY_COUNT,ABYSS_COUNT,PROMOTION_LEVEL,HP_PER_POINT,xpGoal,TOWN,objective,isCaster,VERSION,canEnterZone,GATE,START,RECALL,completed,isStartingJob,TANK_LEVEL,emergencyAt} from './data.mjs';
+import {JOBS,THIRD_JOBS,SKILLS,ITEMS,ZONES,STORY_COUNT,ABYSS_COUNT,CROWN_START,PROMOTION_LEVEL,HP_PER_POINT,xpGoal,TOWN,objective,isCaster,VERSION,canEnterZone,GATE,START,RECALL,completed,isStartingJob,TANK_LEVEL,emergencyAt} from './data.mjs';
 import {MAX_RANK,atSmith,canEnterTrial,emberReward,equipmentStat,forgeOffer,trialRegions,RUNES,RUNE_SLOTS,RUNE_MAX,runeOffer} from './progression.mjs';
 import {TREE,canUnlock,hasMastery,mastery,skillsFor} from './mastery.mjs';
 import {SPELLBOOK,spellLearned,canBecomeTank,atGuild,jobLevel} from './spells.mjs';
@@ -24,7 +24,7 @@ function select(job){chosen=job;for(const b of $('classes').children){b.classLis
 for(const [id,j] of Object.entries(JOBS).filter(([id])=>isStartingJob(id))){const b=document.createElement('button');b.type='button';b.dataset.job=id;b.innerHTML=hero(j.row,id==='blind'?'hero-art blind-art':'hero-art')+`<strong>${j.name}</strong>`;b.onclick=()=>select(id);$('classes').append(b);}select(chosen);
 let boundJob,rosterKey,gamepadButtons=[];
 const skillSignature=player=>player.job+':'+mastery(player).nodes.join(',')+':'+(player.learnedSpells||[]).join(',');
-function bindSkills(){const p=session.world.p;boundJob=skillSignature(p);$('portrait').innerHTML=hero(JOBS[p.job].row,p.job==='blind'?'portrait-art blind-art':'portrait-art');$('skills').innerHTML='';skillsFor(p).forEach((id,i)=>{const s=SKILLS[id],b=document.createElement('button');b.className=i===4?'action ultimate-action'+(hasMastery(p,'legend')?' legend':hasMastery(p,'ascended')?' ascended':''):'action';b.classList.toggle('locked-skill',!spellLearned(p,id));b.setAttribute('aria-label',s.name);b.title=`${s.name} / MP ${s.cost} / CT ${s.cd}秒`;b.innerHTML=icon(s.icon)+`<small>${i+1} ${s.name}</small><span class="cool hidden"></span>`;bindAction(b,()=>command('skill',i));$('skills').append(b);});}
+function bindSkills(){const p=session.world.p;boundJob=skillSignature(p);$('portrait').innerHTML=hero(JOBS[p.job].row,p.job==='blind'?'portrait-art blind-art':'portrait-art');$('skills').innerHTML='';skillsFor(p).forEach((id,i)=>{const s=SKILLS[id],b=document.createElement('button');b.className=i===4?'action ultimate-action'+(hasMastery(p,'legend')?' legend':hasMastery(p,'ascended')?' ascended':''):'action';b.classList.toggle('locked-skill',!spellLearned(p,id));b.setAttribute('aria-label',s.name);b.title=`${s.name} / ${s.hp?'HP '+s.hp:'MP '+s.cost} / CT ${s.cd}秒`;b.innerHTML=icon(s.icon)+`<small>${i+1} ${s.name}</small><span class="cool hidden"></span>`;bindAction(b,()=>command('skill',i));$('skills').append(b);});}
 function beginSession(next){if(!assetReady)return;session=next;next.world.freshRuns=true;gamepadButtons=[];rosterKey=null;$('logLines').replaceChildren();$('chatLines').replaceChildren();$('chatText').value='';clearChatUnread();setChatOpen(false);$('game').classList.toggle('online-world',Boolean(next.online));$('combatLog').classList.add('hidden');$('game').classList.toggle('local-party',Boolean(next.guest));view.resize();view.fx=[];view.particles=[];view.texts=[];view.shake=0;paused=false;debt=0;show('game');bindSkills();sound.start(musicTrack());note(objective(session.world));updateHUD();save();}
 function musicTrack(){return screen==='game'&&session?.world.zone>=0?'battle':'home';}
 function begin(world){beginSession(new LocalSession(world));}
@@ -186,12 +186,13 @@ function boardArea(world,zone,index){
  const unlocked=canEnterZone(world,index);
  return `<section class="board-area ${zone.art}"><div><small>${zone.subtitle} · ${zone.level}</small>
   <h3>${zone.name}</h3>${zone.encounter?`<p>${unlocked?zone.description:entryRequirement(zone,index)}</p>`:''}
+  ${zone.needsThird?'<p>出発には三次職が1人必要</p>':''}
   <button data-op="create" data-zone="${index}" ${unlocked?'':'disabled'}>${unlocked?(zone.cores?'緊急を募集':'通常を募集'):'未解放'}</button>
   ${canEnterZone(world,index)&&canEnterTrial(world,index)?`<button class="trial-button" data-op="create" data-trial="yes" data-zone="${index}">試練を募集</button>`:''}</div></section>`;
 }
 function refreshBoard(world){
  const {party,listings,location,emergency}=world.realm;
- const key=JSON.stringify([party&&[party.id,party.leader,party.zone,party.trial,party.members.length],listings,location,emergency,world.p.lv,world.p.runes.lastEmergency,world.storyAccepted,world.progress.map(completed),session.socialError]);
+ const key=JSON.stringify([party&&[party.id,party.leader,party.zone,party.trial,party.members.map(member=>member.job)],listings,location,emergency,world.p.lv,world.p.runes.lastEmergency,world.storyAccepted,world.progress.map(completed),session.socialError]);
  if(boardKey===key)return;
  boardKey=key;
  const available=(zone,index)=>canEnterZone(world,index)&&(!zone.cores||emergency?.open&&emergency.zone===index);
@@ -203,11 +204,14 @@ function refreshBoard(world){
   ${party?'':boardArea(world,emergencyZone,emergency.zone)}`:`<p>次の発生 ${timeLabel(emergency.nextAt)} · ${ZONES[emergencyAt(emergency.nextAt).zone].boss}</p>`}</section>`:'';
  const storyAreas=`<h3>物語の巡礼</h3><div class="board-areas">${ZONES.slice(0,STORY_COUNT).map((zone,i)=>boardArea(world,zone,i)).join('')}</div>`;
  const abyssAreas=`<h3>深淵ダンジョン</h3><div class="board-areas">${ZONES.slice(STORY_COUNT,STORY_COUNT+ABYSS_COUNT).map((zone,i)=>boardArea(world,zone,i+STORY_COUNT)).join('')}</div>`;
+ const crownAreas=`<h3>冠位ダンジョン</h3><div class="board-areas">${ZONES.slice(CROWN_START).map((zone,i)=>boardArea(world,zone,i+CROWN_START)).join('')}</div>`;
+ const needsThird=party&&ZONES[party.zone].needsThird&&!party.members.some(member=>JOBS[member.job].tier===3);
  const controls=location==='dungeon'?'<button data-op="return">巡礼を離脱して町へ</button>':
   party?`<div class="board-active"><strong>${ZONES[party.zone].name} · ${party.trial?'深蝕の試練':'通常'}</strong><p>${party.members.length}/4人 · ${party.leader?'あなたがリーダー':'リーダーの出発を待っています'}</p>
-   ${party.leader?'<button class="primary" data-op="start">巡礼に出発</button> ':''}<button data-op="leave">パーティを抜ける</button>
+   ${needsThird?'<p>出発には三次職が1人必要です。</p>':''}
+   ${party.leader?`<button class="primary" data-op="start" ${needsThird?'disabled':''}>巡礼に出発</button> `:''}<button data-op="leave">パーティを抜ける</button>
    ${party.leader?`<label>巡礼先 <select id="partyDestination">${ZONES.map((zone,i)=>`<option value="${i}" ${i===party.zone?'selected':''} ${available(zone,i)?'':'disabled'}>${zone.name}</option>`).join('')}</select></label><label class="trial-choice"><input id="partyTrial" type="checkbox" ${party.trial?'checked':''}> 深蝕の試練</label><button data-op="destination">行き先を変更</button>`:''}</div>`:
-  `${completed(world.progress[STORY_COUNT-1])?abyssAreas+storyAreas:storyAreas+abyssAreas}
+  `${completed(world.progress[ZONES[CROWN_START].requiresZone])?crownAreas+abyssAreas+storyAreas:completed(world.progress[STORY_COUNT-1])?abyssAreas+crownAreas+storyAreas:storyAreas+abyssAreas+crownAreas}
    <h3 class="board-list-title">募集中のパーティ</h3>${listings.length?listings.map((listing,i)=>`<div class="board-list"><div><strong>${ZONES[listing.zone].name}${listing.trial?' · 試練':''}</strong><small data-leader="${i}"></small></div><button data-op="join" data-index="${i}" ${canEnterZone(world,listing.zone)&&(!listing.trial||canEnterTrial(world,listing.zone))?'':'disabled'}>参加 ${listing.count}/4</button></div>`).join(''):'<p>現在募集中のパーティはありません。</p>'}`;
  const panel=$('realmBoard');
  panel.innerHTML=(location==='town'?emergencyBoard:'')+controls+'<p id="boardStatus" role="status"></p>';
@@ -284,11 +288,27 @@ function bindPartyTabs(render){
 }
 function skillStats(world,player,id){
  const s=SKILLS[id];
- const damage=s.magicPower?' / 基本威力 '+world.as(player,()=>world.damage(id)):'';
- return `MP ${s.cost} / CT ${s.cd}秒 / 詠唱 ${s.cast}秒${damage}`;
+ const damage=s.magicPower||s.hp?' / 基本威力 '+world.as(player,()=>world.damage(id)):'';
+ return `${s.hp?'HP '+s.hp:'MP '+s.cost} / CT ${s.cd}秒 / 詠唱 ${s.cast}秒${damage}`;
 }
-function stats(seat=1){const w=session.world,p=actorFor(seat);openModal('育成',partyTabs(seat)+`<div class="growth-nav"><button id="openTree">スキルツリー・奥義</button> ${SPELLBOOK[p.job]?'<button id="openSpells">魔導書</button>':''}</div><div class="character-summary">${hero(JOBS[p.job].row,p.job==='blind'?'hero-art blind-art':'hero-art')}<div><p class="area-status">Lv. ${p.lv}</p><h3>${JOBS[p.job].name}</h3><p>${JOBS[p.job].desc}</p><strong>振り分け可能 ${p.pt} pt</strong><p>最大HP ${p.maxhp}${JOBS[p.job].hpGrowth?` · Lv.アップで+${JOBS[p.job].hpGrowth} · 1ptで+${HP_PER_POINT}`:' · 職業固有の固定値'}</p></div></div>`+Object.entries(isCaster(p.job)?{magic:'魔力',maxmp:'最大MP',maxhp:'最大HP'}:{atk:'物理強化',maxhp:'最大HP',crit:'会心'}).map(([k,label])=>`<div class="statrow"><span>${label} <small>${p.alloc[k]} pt</small></span><button data-stat="${k}" ${!w.as(p,()=>w.canTrain(k))?'disabled':''}>＋</button></div>`).join('')+`<p>通常攻撃 ${w.as(p,()=>w.damage('attack'))} / 魔力 ${p.magic+w.as(p,()=>w.bonus('magic'))}<br>${isCaster(p.job)?'最大MPは1ptで+10。MPの自然回復も少し速くなります。':'物理は振るほど上昇幅が緩やかになります。会心率は最大30%。'}</p>`+(p.job==='blind'?`<p>心眼の覚醒：各10ptで修得。両方修得し、Lv${PROMOTION_LEVEL}に到達して心眼で第二章のボスを倒すと転職できます。</p><button data-talent="sight" ${p.talents.sight||p.pt<10?'disabled':''}>開眼の極意 ${p.talents.sight?'修得済':'10pt'}</button> <button data-talent="speed" ${p.talents.speed||p.pt<10?'disabled':''}>歩法の極意 ${p.talents.speed?'修得済':'10pt'}</button><p><button id="promote" ${!w.as(p,()=>w.canPromote())?'disabled':''}>サムライへ転職</button></p>`:'')+`<div class="skill-list">${JOBS[p.job].skills.map(id=>{const s=SKILLS[id];return `<div class="item">${icon(s.icon)}<div>${s.name}<small>${skillStats(w,p,id)}</small></div></div>`;}).join('')}</div>`,'stats');
+function advancement(world,player){
+ const next=Object.entries(THIRD_JOBS).find(([,route])=>route.from===player.job);
+ if(!next)return '';
+ const [job,route]=next,unlocked=Boolean(player.jobBuilds[job]);
+ const ready=world.as(player,()=>world.canAdvanceJob(job));
+ return `<section class="job-advance"><h3>${JOBS[job].name}への昇格</h3><p>${JOBS[job].desc}</p>
+  <p>${JOBS[route.from].name} Lv.${route.level} · ${ZONES[route.zone].name}を踏破 · 職業の祭壇</p>
+  <button class="primary" data-advance-job="${job}" ${ready?'':'disabled'}>${unlocked?'昇格済み':JOBS[job].name+'へ昇格'}</button></section>`;
+}
+function transferJob(seat){
+ const button=$('panelBody').querySelector('[data-advance-job]');
+ if(button)button.onclick=()=>{
+  closeModal();command('advance-job',button.dataset.advanceJob,seat);
+ };
+}
+function stats(seat=1){const w=session.world,p=actorFor(seat);openModal('育成',partyTabs(seat)+`<div class="growth-nav"><button id="openTree">スキルツリー・奥義</button> ${SPELLBOOK[p.job]?'<button id="openSpells">魔導書</button>':''}</div><div class="character-summary">${hero(JOBS[p.job].row,p.job==='blind'?'hero-art blind-art':'hero-art')}<div><p class="area-status">Lv. ${p.lv}</p><h3>${JOBS[p.job].name}${JOBS[p.job].tier===3?' · 三次職':JOBS[p.job].tier===2?' · 二次職':''}</h3><p>${JOBS[p.job].desc}</p><strong>振り分け可能 ${p.pt} pt</strong><p>最大HP ${p.maxhp}${JOBS[p.job].hpGrowth?` · Lv.アップで+${JOBS[p.job].hpGrowth} · 1ptで+${HP_PER_POINT}`:' · 職業固有の固定値'}</p></div></div>`+Object.entries(isCaster(p.job)?{magic:'魔力',maxmp:'最大MP',maxhp:'最大HP'}:{atk:'物理強化',maxhp:'最大HP',crit:'会心'}).map(([k,label])=>`<div class="statrow"><span>${label} <small>${p.alloc[k]} pt</small></span><button data-stat="${k}" ${!w.as(p,()=>w.canTrain(k))?'disabled':''}>＋</button></div>`).join('')+`<p>通常攻撃 ${w.as(p,()=>w.damage('attack'))} / 魔力 ${p.magic+w.as(p,()=>w.bonus('magic'))}<br>${isCaster(p.job)?'最大MPは1ptで+10。MPの自然回復も少し速くなります。':'物理は振るほど上昇幅が緩やかになります。会心率は最大30%。'}</p>`+(p.job==='blind'?`<p>心眼の覚醒：各10ptで修得。両方修得し、Lv${PROMOTION_LEVEL}に到達して心眼で第二章のボスを倒すと転職できます。</p><button data-talent="sight" ${p.talents.sight||p.pt<10?'disabled':''}>開眼の極意 ${p.talents.sight?'修得済':'10pt'}</button> <button data-talent="speed" ${p.talents.speed||p.pt<10?'disabled':''}>歩法の極意 ${p.talents.speed?'修得済':'10pt'}</button><p><button id="promote" ${!w.as(p,()=>w.canPromote())?'disabled':''}>サムライへ転職</button></p>`:'')+`${advancement(w,p)}<div class="skill-list">${JOBS[p.job].skills.map(id=>{const s=SKILLS[id];return `<div class="item">${icon(s.icon)}<div>${s.name}<small>${skillStats(w,p,id)}</small></div></div>`;}).join('')}</div>`,'stats');
  bindPartyTabs(stats);
+ transferJob(seat);
  $('openTree').onclick=()=>skillTree(seat);
  if($('openSpells'))$('openSpells').onclick=()=>spellShop(seat);
  $('panelBody').querySelectorAll('[data-stat]').forEach(b=>b.onclick=()=>menuAction('stat',b.dataset.stat,()=>stats(seat),seat));
@@ -410,13 +430,15 @@ function storyDialogue(event){
 function jobAltar(seat=1){
  const p=actorFor(seat);
  openModal('職業の祭壇',`<p>名前・装備・遺物・物語は共有されます。各職のレベルと能力振りは個別に保存されます。</p>
+  ${advancement(session.world,p)}
   ${SPELLBOOK[p.job]?'<button id="altarSpells">魔導書を見る</button>':''}
   <div class="job-list">${Object.entries(JOBS).map(([key,job])=>{
-   const current=p.job===key,locked=key==='samurai'&&!p.samuraiUnlocked||key==='tank'&&!canBecomeTank(p);
+   const current=p.job===key,locked=!current&&(key==='samurai'&&!p.samuraiUnlocked||key==='tank'&&!canBecomeTank(p)||job.tier===3&&!p.jobBuilds[key]);
    const level=current?p.lv:p.jobBuilds[key]?.lv;
    return `<button data-job-change="${key}" ${current||locked?'disabled':''}>${hero(job.row,key==='blind'?'hero-art blind-art':'hero-art')}
-   <div><strong>${job.name}</strong><small>${locked?(key==='tank'?`戦士 ${jobLevel(p,'warrior')}/${TANK_LEVEL} · ヒーラー ${jobLevel(p,'healer')}/${TANK_LEVEL}`:'心眼の修行で解放'):current?'現在の職 · Lv.'+level:level?'Lv.'+level:'未修得 · Lv.1から'}</small></div></button>`;
+   <div><strong>${job.name}</strong><small>${locked?(key==='tank'?`戦士 ${jobLevel(p,'warrior')}/${TANK_LEVEL} · ヒーラー ${jobLevel(p,'healer')}/${TANK_LEVEL}`:job.tier===3?JOBS[THIRD_JOBS[key].from].name+'から昇格':'心眼の修行で解放'):current?'現在の職 · Lv.'+level:level?'Lv.'+level:'未修得 · Lv.1から'}</small></div></button>`;
   }).join('')}</div>`,'jobs');
+ transferJob(seat);
  if($('altarSpells'))$('altarSpells').onclick=()=>spellShop(seat);
  $('panelBody').querySelectorAll('[data-job-change]').forEach(button=>button.onclick=()=>{
   closeModal();command('job',button.dataset.jobChange,seat);
@@ -443,6 +465,7 @@ function travelMap(atGate=false,seat=1){
   <div id="mapDetails" class="map-details"></div></div>`,'map');
  function select(index){
   selected=index;const zone=ZONES[index-1],progress=world.progress[index-1];
+  const hasThird=!zone?.needsThird||world.party().some(actor=>JOBS[actor.job].tier===3);
   const status=index===world.zone+1?'現在地':completed(progress)?'踏破済み':index===0||canEnterZone(world,index-1)?'探索可能':'未解放';
   const found=zone?.rewards.filter(cache=>world.p.relics.includes(cache.id)).length;
   const image=zone?.art||'town';
@@ -451,8 +474,9 @@ function travelMap(atGate=false,seat=1){
    <h3>${mapPins[index].name}</h3><p>${text}</p>
    ${zone?`<dl><div><dt>目安</dt><dd>${zone.level}</dd></div>${zone.rewards.length?`<div><dt>遺物</dt><dd>${found}/${zone.rewards.length}</dd></div>`:''}</dl>`:''}
    ${zone?.encounter&&!canEnterZone(world,index-1)?`<p>解放条件 ${entryRequirement(zone,index-1)}</p>`:''}
-   ${zone?.cores?'<p>緊急クエストは共有ワールドの募集掲示板から参加できます。</p>':atGate&&index>0?`<button id="enterLocation" class="primary" ${canEnterZone(world,index-1)?'':'disabled'}>通常の巡礼</button>
-    <button id="enterTrial" class="trial-button" ${canEnterTrial(world,index-1)?'':'disabled'}>深蝕の試練</button>
+   ${zone?.needsThird?'<p>出発には三次職が1人必要です。</p>':''}
+   ${zone?.cores?'<p>緊急クエストは共有ワールドの募集掲示板から参加できます。</p>':atGate&&index>0?`<button id="enterLocation" class="primary" ${canEnterZone(world,index-1)&&hasThird?'':'disabled'}>通常の巡礼</button>
+    <button id="enterTrial" class="trial-button" ${canEnterTrial(world,index-1)&&canEnterZone(world,index-1)&&hasThird?'':'disabled'}>深蝕の試練</button>
     <p class="trial-copy">残火 ${emberReward(index-1,false)} / 試練 ${emberReward(index-1,true)}。通常を踏破すると試練が解放されます。</p>`:''}`;
   const enter=$('enterLocation');
   if(enter)enter.onclick=()=>{closeModal();command('travel',selected-1,seat);};
@@ -481,6 +505,7 @@ function journal(){
     <h3>${objective(world)}</h3><p>章ボスの討伐報酬で手に入る遺物は、鍛冶師ガロンの装備解放につながります。</p>
     <div class="journal-count"><span>章の踏破</span><strong>${world.progress.slice(0,STORY_COUNT).filter(completed).length} / ${STORY_COUNT}</strong></div>
     <div class="journal-count"><span>深淵の踏破</span><strong>${world.progress.slice(STORY_COUNT,STORY_COUNT+ABYSS_COUNT).filter(completed).length} / ${ABYSS_COUNT}</strong></div>
+    <div class="journal-count"><span>冠位の踏破</span><strong>${world.progress.slice(CROWN_START).filter(completed).length} / ${ZONES.length-CROWN_START}</strong></div>
     <div class="journal-count"><span>発見した遺物</span><strong>${world.p.relics.length} / ${ZONES.flatMap(zone=>zone.rewards).length}</strong></div>`;
    return;
   }

@@ -1,4 +1,4 @@
-export const VERSION='0.09.1';
+export const VERSION='0.10.0';
 export const TILE=48, COLS=46, ROWS=36, WIDTH=TILE*COLS, HEIGHT=TILE*ROWS;
 export const PROMOTION_LEVEL=50;
 export const TANK_LEVEL=10, REVIVE_SECONDS=60;
@@ -25,12 +25,15 @@ export const JOBS={
  warrior:{name:'戦士',row:0,hp:120,hpGrowth:5,atk:14,magic:8,speed:156,color:'#d4b27c',skills:['quake','guard','cleave','rally'],desc:'安定した前衛。震地撃で敵を払い、鉄壁で猛攻を受け止める。'},
  mage:{name:'魔法使い',row:2,hp:90,hpGrowth:3,atk:8,magic:16,speed:156,color:'#bb9aef',skills:['fire','light','gravity','nova'],desc:'遠距離から戦場を制圧する魔法職。詠唱とMP管理が勝負を分ける。'},
  healer:{name:'ヒーラー',row:1,hp:100,hpGrowth:3,atk:8,magic:13,speed:156,color:'#e4d2a1',skills:['judgment','heal','grace','blessing'],desc:'回復と聖域で粘り強く戦う。天罰で敵を撃ち抜く支援職。'},
- tank:{name:'タンク',row:0,hp:250,hpGrowth:7,atk:15,magic:6,speed:142,color:'#a7c9d9',skills:['quake','guard','taunt','rally'],desc:'戦士とヒーラーをLv.10まで育てると転職可能。高い耐久力と挑発で仲間を守る。'},
+ tank:{name:'タンク',tier:2,row:0,hp:250,hpGrowth:7,atk:15,magic:6,speed:142,def:.20,strike:1.4,color:'#a7c9d9',skills:['quake','guard','taunt','rally'],desc:'常時20%軽減。長い鉄壁と挑発で仲間を守る。'},
  spellsword:{name:'魔剣士',row:3,hp:105,hpGrowth:4,atk:12,magic:12,speed:162,color:'#efaaa5',skills:['cleave','sakura','lunge','guard'],desc:'敵に踏み込み、剣技を連ねる機動型。攻撃はすべて物理。'},
- blind:{name:'心眼',row:3,hp:1,hpGrowth:0,atk:25,magic:10,speed:128,color:'#f2a8c4',skills:['sakura','focus','parry','lunge'],desc:'HP1・狭い視界の高難度職。開眼と桜舞を磨き、Lv50・二章踏破でサムライへ。'},
- samurai:{name:'サムライ',row:3,hp:10,hpGrowth:0,atk:35,magic:15,speed:174,color:'#ffb1cb',skills:['oni','sakura','parry','lunge'],desc:'心眼から覚醒した剣士。HP5を消費する鬼紅桜で敵陣を斬る。'}
+ blind:{name:'心眼',row:3,hp:1,hpGrowth:0,atk:25,magic:10,speed:128,dodgeCd:1.65,dodgeInv:.52,color:'#f2a8c4',skills:['sakura','focus','parry','lunge'],desc:'HP1・狭い視界の高難度職。開眼と桜舞を磨き、Lv50・二章踏破でサムライへ。'},
+ samurai:{name:'サムライ',tier:2,row:3,hp:10,hpGrowth:0,atk:35,magic:15,speed:174,strike:3.1,dodgeCd:1.6,dodgeInv:.54,color:'#ffb1cb',skills:['oni','sakura','parry','lunge'],desc:'心眼から覚醒した剣士。短い間隔で回避し、HP5を消費する鬼紅桜を放つ。'},
+ sentinel:{name:'聖塞騎士',tier:3,row:0,hp:330,hpGrowth:9,atk:25,magic:6,speed:152,def:.29,strike:1.6,color:'#9af3f2',skills:['quake','bulwark','taunt','rally'],desc:'常時29%軽減。聖塞の誓いで味方を守り、敵の攻撃を引き受ける。'},
+ bladeSaint:{name:'剣聖',tier:3,row:3,hp:24,hpGrowth:0,atk:55,magic:15,speed:184,strike:3.55,dodgeCd:1.3,dodgeInv:.64,color:'#ffe1a7',skills:['heavenslash','oni','parry','lunge'],desc:'短い間隔で回避をつなぎ、HP7を消費する天裂きで敵の列を断つ。'}
 };
-export const isStartingJob=job=>Object.hasOwn(JOBS,job)&&job!=='samurai'&&job!=='tank';
+export const THIRD_JOBS={sentinel:{from:'tank',level:45,zone:6},bladeSaint:{from:'samurai',level:60,zone:6}};
+export const isStartingJob=job=>Object.hasOwn(JOBS,job)&&!JOBS[job].tier;
 export const SKILLS={
  cleave:{name:'薙ぎ払い',cost:14,cd:3,cast:.2,icon:0,color:'#e7bd88',range:125,kind:'area'},
  lunge:{name:'踏み込み',cost:10,cd:4,cast:.15,icon:0,color:'#efbba1',range:220,kind:'lunge'},
@@ -44,6 +47,8 @@ export const SKILLS={
  nova:{name:'アストラルノヴァ',cost:48,cd:15,cast:1.2,icon:7,color:'#ffdb9f',range:350,kind:'area',magicPower:[85,4.75]},
  sakura:{name:'桜舞・紅桜',cost:0,cd:10,cast:.32,icon:8,color:'#ffa6cc',range:210,kind:'area'},
  oni:{name:'桜舞・鬼紅桜',cost:0,hp:5,cd:5,cast:.3,icon:8,color:'#ff7ea9',range:270,kind:'area'},
+ heavenslash:{name:'天裂き',cost:0,hp:7,cd:7,cast:.36,icon:8,color:'#ffe0a0',range:520,kind:'beam'},
+ bulwark:{name:'聖塞の誓い',cost:30,cd:20,cast:.28,icon:10,color:'#98e8e4',range:260,kind:'bulwark'},
  quake:{name:'震地撃',cost:20,cd:8,cast:.3,icon:11,color:'#b6e6ef',range:150,kind:'area'},
  guard:{name:'鉄壁',cost:18,cd:15,cast:.2,icon:10,color:'#b8d9ff',range:80,kind:'guard'},
  judgment:{name:'天罰',cost:8,cd:2,cast:.25,icon:7,color:'#fff0a8',range:520,kind:'shot',magicPower:[15,.82]},
@@ -58,11 +63,13 @@ const ultimates={
  tank:['不落の城塞','大地を打ち、敵を引きつけ、仲間を守る。',11,'#a3d9f5','bastion'],
  spellsword:['月裂き','月弧の連撃で周囲の敵を討つ。',6,'#c6b4ff','blade'],
  blind:['無音の桜嵐','桜刃で周囲を払い、短い無敵時間を得る。',8,'#ffb2e4','petals'],
- samurai:['終ノ太刀・紅月','広範囲を一太刀で斬り裂く。',8,'#ff777e','petals']
+ samurai:['終ノ太刀・紅月','広範囲を一太刀で斬り裂く。',8,'#ff777e','petals'],
+ sentinel:['万象の聖塞','周囲の味方を守り、敵の攻撃を引き受ける。',11,'#9af3f2','bastion'],
+ bladeSaint:['無明天断','金色の刃で広範囲を断ち、短い無敵時間を得る。',8,'#ffe6a2','petals']
 };
 for(const [job,[name,description,icon,color,pattern]] of Object.entries(ultimates)){
  SKILLS['ultimate-'+job]={name,description,icon,color,pattern,kind:'ultimate',
-  cost:job==='blind'||job==='samurai'?0:job==='mage'?70:50,cd:38,cast:.85,range:320};
+  cost:job==='blind'||job==='samurai'||job==='bladeSaint'?0:job==='mage'?70:50,cd:38,cast:.85,range:320};
 }
 SKILLS['ultimate-mage'].magicPower=[105,5.35];
 export const ITEMS=[
@@ -77,6 +84,7 @@ export const ITEMS=[
 ];
 export const STORY_COUNT=4;
 export const ABYSS_COUNT=3;
+export const CROWN_START=STORY_COUNT+ABYSS_COUNT+2;
 export const ZONES=[
  {name:'蝕日の廃修道院',subtitle:'第一章 — 消えた鐘の音',hp:48,bossHP:540,mobDamage:10,bossDamage:24,mobXp:35,bossXp:400,boss:'鐘楼の守護者',row:0,quota:5,level:'Lv.1–5',art:'court',
   description:'鐘が止んだ夜、巡礼者たちはここで姿を消した。回廊を抜け、鐘楼の守護者を倒す。',
@@ -125,7 +133,20 @@ export const ZONES=[
  {name:'虚蝕の大聖殿',subtitle:'緊急 — 虚蝕の鐘鳴り',level:'Lv.45+',minLevel:45,requiresZone:5,art:'crypt',tint:'#5425a14d',row:0,
   hp:520,bossHP:39500,mobDamage:0,bossDamage:155,mobXp:0,bossXp:5200,boss:'虚蝕神モルティス',quota:0,fragments:20,cores:3,rewards:[],seals:[],
   description:'星喰らいを突破した旅人向け。十字、輪、足元への詠唱を素早く見分ける。',
-  encounter:{variant:0,patterns:['cross','ring','circle','cross','charge']}}
+  encounter:{variant:0,patterns:['cross','ring','circle','cross','charge']}},
+ {name:'双冠の竜砦',subtitle:'冠位 I — 双竜の誓約',level:'Lv.50+',minLevel:50,requiresZone:6,needsThird:true,art:'coast',tint:'#05777652',row:1,
+  hp:920,bossHP:56000,mobDamage:104,bossDamage:178,mobXp:480,bossXp:6400,boss:'双冠竜アストラ',quota:14,fragments:24,rewards:[],
+  description:'三次職と挑む竜砦。金色の印に集まると、双冠竜の大技のダメージを分担できる。',
+  seals:[{id:'crown-east',...point(32,9),name:'東竜の冠',clue:'金色の円はダメージを分担する印。耐久の高い仲間と集まろう。'},
+   {id:'crown-west',...point(18,25),name:'西竜の冠',clue:'分担した直後の追撃は離れて避けよう。'}],
+  encounter:{variant:1,patterns:['charge','ring','cross','circle','charge']}},
+ {name:'断星の天蓋',subtitle:'冠位 II — 崩れる天穹',level:'Lv.65+',minLevel:65,needsThird:true,art:'spire',tint:'#8427465a',row:0,
+  hp:1240,bossHP:88000,mobDamage:145,bossDamage:235,mobXp:670,bossXp:9400,boss:'天蓋の執行者アザラ',quota:16,fragments:38,rewards:[],
+  description:'竜砦の先にある断星の祭壇。足場を横切る刃と、内外が切り替わる断層を見切る。',
+  seals:[{id:'dome-north',...point(20,7),name:'天穹の楔',clue:'重なる斬線の外に立ち、足元の光を見逃さないこと。'},
+   {id:'dome-south',...point(27,27),name:'星底の楔',clue:'断層は内側と外側を交互に焼く。狭い帯状の安全地帯を見つけよう。'},
+   {id:'dome-center',...point(35,20),name:'断星の楔',clue:'執行者は抵抗が弱まると、攻撃の間隔を短くする。'}],
+  encounter:{variant:0,patterns:['cross','ring','charge','ring','cross']}}
 ];
 
 export const completed=stage=>Boolean(stage?.clear||stage?.completed);

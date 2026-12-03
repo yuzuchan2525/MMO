@@ -22,6 +22,9 @@
 .rune-slot { margin:14px 0 }
 .rune-slot>h3 { margin:0 0 7px;color:#ecd6a3 }
 .rune-slot>h3 small { margin-left:6px;font:11px system-ui;color:#c3b2a2 }
+.job-advance { margin:10px 0;padding:9px 12px;border:1px solid #b69b6480;background:#121e2ddd }
+.job-advance h3,.job-advance p { margin:4px 0 8px }
+.job-advance h3 { color:#ffe0a0 }
 #downHud {
  position:absolute;top:47%;left:50%;transform:translate(-50%,-50%);max-width:80vw;
  width:max-content;padding:10px 14px;background:#251621ed;border:1px solid #d2a29d;

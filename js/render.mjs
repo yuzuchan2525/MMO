@@ -7,7 +7,8 @@ const sealArt=new Map([
  ['tide-low',4],['tide-high',4],
  ['orbit-north',4],['orbit-south',4],['orbit-eye',5],
  ['ash-north',4],['ash-south',4],['maze-east',5],['maze-north',5],['maze-south',5],
- ['keep-moon',5],['keep-sword',4],['keep-crown',3]
+ ['keep-moon',5],['keep-sword',4],['keep-crown',3],
+ ['crown-east',3],['crown-west',3],['dome-north',5],['dome-south',5],['dome-center',4]
 ]);
 export class Renderer{
  constructor(canvas,mini){this.c=canvas;this.g=canvas.getContext('2d',{alpha:false});this.m=mini;this.mg=mini.getContext('2d');this.images={};this.fx=[];this.particles=[];this.texts=[];this.shake=0;this.wide=true;this.lite=matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches;this.resize();}
@@ -81,7 +82,7 @@ export class Renderer{
     if(shape.inner){g.moveTo(x+shape.inner,y);g.arc(x,y,shape.inner,0,TAU);}
    }
    g.fill('evenodd');g.stroke();
-   if(shape.kind==='circle'&&!impact)this.circle(x,y,r*(.25+progress*.65),color,2);
+   if((shape.kind==='circle'||shape.kind==='stack')&&!impact)this.circle(x,y,r*(.25+progress*.65),color,2);
   }
   g.restore();
  }
@@ -168,6 +169,10 @@ export class Renderer{
   const bossFrames=[[[165,0,478,477],[815,0,548,477]],[[218,481,374,543],[840,481,580,543]]];
   const source=uniqueBoss?bossFrames[o.variant][o.pose>=2?1:0]:blind?blindFrames[frame]:[frame*sw+sw*.013,row*sh+sh*.022,sw*.974,sh*.936];
   const w=h*source[2]/source[3],face=player?(o.fx<0?-1:1):o.face;
+  if(player&&JOBS[o.job].tier===3){
+   if(this.lite)this.circle(o.x,o.y,31,JOBS[o.job].color,2);
+   else this.sigil(o.x,o.y,39,JOBS[o.job].color,t*.45);
+  }
   g.save();g.translate(o.x,o.y);
   g.fillStyle='#0009';g.beginPath();g.ellipse(0,0,player?20:w*.22,8,0,0,TAU);g.fill();
   if(player){

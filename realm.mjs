@@ -1,11 +1,11 @@
 import {randomBytes,randomUUID} from 'node:crypto';
 import {World,dist,downed} from './js/engine.mjs';
-import {ZONES,TOWN,START,RECALL,canEnterZone,completed,isStartingJob,emergencyAt,EMERGENCY_LIMIT} from './js/data.mjs';
+import {JOBS,ZONES,TOWN,START,RECALL,canEnterZone,completed,isStartingJob,emergencyAt,EMERGENCY_LIMIT} from './js/data.mjs';
 import {canEnterTrial} from './js/progression.mjs';
 import {masteryTier} from './js/mastery.mjs';
 
 const POPULATION=24, PARTY_SIZE=4, IDLE=90_000;
-const commands=new Set(['attack','dash','skill','potion','interact','stat','buy','equip','forge','mastery','job','learn','talent','promote','rune-upgrade','rune-equip']);
+const commands=new Set(['attack','dash','skill','potion','interact','stat','buy','equip','forge','mastery','job','learn','talent','promote','advance-job','rune-upgrade','rune-equip']);
 const blankInput={x:0,y:0};
 const clean=(value,limit)=>typeof value==='string'?value.replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,limit):'';
 const axis=n=>Number.isFinite(n)?Math.max(-1,Math.min(1,n)):0;
@@ -118,6 +118,7 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
   if(group.instance||members.some(member=>member.world!==town))return failure(409,'全員が町に戻るまで出発できません');
   if(ZONES[group.zone].cores&&(!eventWindow.open||eventWindow.zone!==group.zone))return failure(409,'緊急クエストの受付は終了しました');
   if(members.some(member=>!eligible(member,group.zone,group.trial)))return failure(409,'全員が指定した難易度を解放する必要があります');
+  if(ZONES[group.zone].needsThird&&!members.some(member=>JOBS[member.player.job].tier===3))return failure(409,'冠位ダンジョンには三次職の仲間が1人必要です');
   const world=makeWorld();world.players=new Map();world.freshRuns=true;
   if(ZONES[group.zone].cores){
    world.emergencyCycle=eventWindow.cycle;

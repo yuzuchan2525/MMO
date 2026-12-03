@@ -79,6 +79,19 @@ export const BOSS_MECHANICS=[
    }
    return [wave(2.65,[{kind:'collapse',safes,r:53}],{scale:1.2}),
     wave(1.32,safes.map(spot=>circle(spot,65)))];
+  }},
+ {name:'双冠の受難',hint:'金色の印に集まって受け、直後は外へ',color:'#ffe097',
+  build:(world,boss,target)=>{
+   const first={...circle(target,95),kind:'stack'};
+   const after=ring(target,0,145);
+   return [wave(2.1,[first],{share:true,follow:target.partyId??null,scale:1.48}),wave(1.28,[after])];
+  }},
+ {name:'天穹裂断',hint:'斬線を避け、内外の断層の間へ',color:'#ff89af',
+  build:(world,boss,target)=>{
+   const angle=aim(boss,target);
+   return [wave(1.75,[across(boss,angle,49),across(boss,angle+Math.PI/2,49)]),
+    wave(1.2,[circle(boss,102),ring(boss,208,500)]),
+    wave(1.25,[ring(boss,105,207)],{scale:1.25})];
   }}
 ];
 
@@ -102,6 +115,14 @@ export function startBossMechanic(world,boss,target,targets){
 
 export function stepBossMechanic(world,boss,party,dt){
  const cast=boss.mechanic,wave=cast.waves[cast.index];
+ if(wave.share){
+  const target=party.find(player=>(player.partyId??null)===wave.follow);
+  if(target){
+   const {x,y}=target;
+   Object.assign(wave.zones[0],{x,y});
+   Object.assign(cast.waves[cast.index+1].zones[0],{x,y});
+  }
+ }
  cast.remaining-=dt;
  if(wave.pull){
   for(const player of party){
@@ -112,7 +133,9 @@ export function stepBossMechanic(world,boss,party,dt){
   }
  }
  if(cast.remaining>0)return;
- const base=ZONES[world.zone].bossDamage*(wave.scale||1.07);
+ const absorbers=wave.share?party.filter(player=>!(player.downUntil>0)&&distance(player,START)>=95&&
+  contains(world,wave.zones[0],player)).length:1;
+ const base=ZONES[world.zone].bossDamage*(wave.scale||1.07)/Math.max(1,absorbers);
  const phase=boss.phase===3?1.4:boss.phase===2?1.17:1;
  for(const player of party){
   const hits=wave.zones.filter(shape=>contains(world,shape,player)).length;

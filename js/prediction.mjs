@@ -1,3 +1,4 @@
+import {JOBS} from './data.mjs';
 import {dashActor,walkActor,downed} from './engine.mjs';
 import {SKILLS} from './data.mjs';
 import {skillsFor} from './mastery.mjs';
@@ -36,7 +37,7 @@ export class LocalPrediction{
   if(command==='dash'&&now>=this.dashUntil&&p.dash<=.1){
    dashActor(world,this.position);
    this.pose=1;this.poseUntil=now+300;this.castUntil=0;
-   this.dashUntil=now+(p.job==='blind'?1650:2000);
+   this.dashUntil=now+(JOBS[p.job].dodgeCd??2)*1000;
   }else if(command==='attack'&&world.zone!==-1&&!p.cast&&p.cd<=.1&&now>=this.poseUntil){
    this.pose=2;this.poseUntil=now+300;
   }else if(command==='skill'&&world.zone!==-1&&!p.cast&&now>=this.castUntil){
