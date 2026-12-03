@@ -1,8 +1,11 @@
-export const VERSION='0.08.7';
+export const VERSION='0.08.8';
 export const TILE=48, COLS=46, ROWS=36, WIDTH=TILE*COLS, HEIGHT=TILE*ROWS;
 export const PROMOTION_LEVEL=50;
 export const TANK_LEVEL=10, REVIVE_SECONDS=60;
-export const xpGoal=level=>55+(Math.min(level,10)-1)*48+Math.max(0,level-10)*17;
+export function xpGoal(level){
+ const advancedLevels=Math.max(0,level-10);
+ return 55+(level-1)*48+advancedLevels*(advancedLevels-1)/2;
+}
 export const START={x:7*TILE,y:17*TILE}, GATE={x:39*TILE,y:17*TILE};
 const point=(x,y)=>({x:x*TILE,y:y*TILE});
 export const TOWN={
