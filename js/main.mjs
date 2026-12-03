@@ -3,7 +3,7 @@ import {MAX_RANK,atSmith,canEnterTrial,emberReward,equipmentStat,forgeOffer,tria
 import {TREE,canUnlock,hasMastery,mastery,skillsFor} from './mastery.mjs';
 import {World,LocalSession,dist} from './engine.mjs';
 import {Renderer} from './render.mjs';
-import {OnlineSession} from './online.mjs';
+import {OnlineSession,accountCode} from './online.mjs';
 import {Sound} from './sound.mjs';
 const $=id=>document.getElementById(id),SAVE='eclipse-v002-local',PREF='eclipse-v002-settings',ONLINE_PROFILE='eclipse-online-character';
 const read=k=>{try{return JSON.parse(localStorage.getItem(k));}catch{return null;}};
@@ -22,14 +22,26 @@ function select(job){chosen=job;for(const b of $('classes').children){b.classLis
 for(const [id,j] of Object.entries(JOBS).filter(([id])=>id!=='samurai')){const b=document.createElement('button');b.type='button';b.dataset.job=id;b.innerHTML=hero(j.row,id==='blind'?'hero-art blind-art':'hero-art')+`<strong>${j.name}</strong>`;b.onclick=()=>select(id);$('classes').append(b);}select(chosen);
 let boundJob,rosterKey,gamepadButtons=[];
 const skillSignature=player=>player.job+':'+mastery(player).nodes.join(',');
-function bindSkills(){const p=session.world.p;boundJob=skillSignature(p);$('portrait').innerHTML=hero(JOBS[p.job].row,p.job==='blind'?'portrait-art blind-art':'portrait-art');$('skills').innerHTML='';skillsFor(p).forEach((id,i)=>{const s=SKILLS[id],b=document.createElement('button');b.className=i===4?'action ultimate-action'+(hasMastery(p,'legend')?' legend':hasMastery(p,'ascended')?' ascended':''):'action';b.setAttribute('aria-label',s.name);b.title=`${s.name} / MP ${s.cost} / CT ${s.cd}秒`;b.innerHTML=icon(s.icon)+`<small>${i+1} ${s.name}</small><span class="cool hidden"></span>`;b.onclick=()=>command('skill',i);$('skills').append(b);});}
+function bindSkills(){const p=session.world.p;boundJob=skillSignature(p);$('portrait').innerHTML=hero(JOBS[p.job].row,p.job==='blind'?'portrait-art blind-art':'portrait-art');$('skills').innerHTML='';skillsFor(p).forEach((id,i)=>{const s=SKILLS[id],b=document.createElement('button');b.className=i===4?'action ultimate-action'+(hasMastery(p,'legend')?' legend':hasMastery(p,'ascended')?' ascended':''):'action';b.setAttribute('aria-label',s.name);b.title=`${s.name} / MP ${s.cost} / CT ${s.cd}秒`;b.innerHTML=icon(s.icon)+`<small>${i+1} ${s.name}</small><span class="cool hidden"></span>`;bindAction(b,()=>command('skill',i));$('skills').append(b);});}
 function beginSession(next){if(!assetReady)return;session=next;next.world.freshRuns=true;gamepadButtons=[];rosterKey=null;$('logLines').replaceChildren();$('chatLines').replaceChildren();$('chatText').value='';$('game').classList.toggle('online-world',Boolean(next.online));$('combatLog').classList.add('hidden');$('game').classList.toggle('local-party',Boolean(next.guest));view.resize();view.fx=[];view.particles=[];view.texts=[];view.shake=0;paused=false;debt=0;show('game');bindSkills();sound.start(musicTrack());note(objective(session.world));updateHUD();save();}
 function musicTrack(){return screen==='game'&&session?.world.zone>=0?'battle':'home';}
 function begin(world){beginSession(new LocalSession(world));}
 $('new').onclick=()=>{sound.start('home');if(read(SAVE)){openModal('新しい冒険', '<p>現在の冒険は新しいキャラクターで開始すると上書きされます。必要なら先に設定からセーブを書き出してください。</p><button id="confirmNew" class="primary">キャラクターを作成する</button>');$('confirmNew').onclick=()=>{closeModal();show('create');};}else show('create');};
 $('start').onclick=()=>begin(new World($('name').value,chosen,Date.now()));$('back').onclick=()=>show('title');$('continue').onclick=()=>{const w=validSave();if(w)begin(w);};
 function command(type,value,seat=1){sound.enabled&&sound.unlock();if(screen!=='game'||paused)return;session.send(type,value,seat);}
-$('attack').onclick=()=>command('attack');$('dash').onclick=()=>command('dash');$('interact').onclick=()=>command('interact');$('potion').onclick=()=>command('potion');
+function bindAction(button,activate){
+ let lastTouch=-Infinity;
+ button.onpointerdown=event=>{
+  if(event.pointerType!=='touch'&&event.pointerType!=='pen')return;
+  lastTouch=performance.now();
+  activate();
+ };
+ button.onclick=event=>{
+  if(event.detail&&performance.now()-lastTouch<1250)return;
+  activate();
+ };
+}
+for(const action of ['attack','dash','interact','potion'])bindAction($(action),()=>command(action));
 function openModal(title,html,kind=''){resetInput();paused=true;modalKind=kind;$('modal').dataset.section=kind;$('panelTitle').textContent=title;$('panelBody').innerHTML=html;$('modal').classList.remove('hidden');$('close').focus();}
 function closeModal(){$('modal').classList.add('hidden');paused=false;modalKind='';resetInput();if(screen==='game')$('stats').focus();}
 $('close').onclick=closeModal;
@@ -87,26 +99,49 @@ $('lastResult').onclick=()=>{
  const mostRecent=party.find(player=>player.lastResult)?.lastResult;
  if(mostRecent)showResult(party.filter(player=>player.lastResult?.zone===mostRecent.zone&&player.lastResult?.duel===mostRecent.duel).map(player=>({name:player.name,receipt:player.lastResult})));
 };
+const studioWorld=document.body.dataset.world==='studio';
 $('online').onclick=()=>{
- const profile=read(ONLINE_PROFILE);
- openModal('共有ワールドへ',`<p>宵鐘の町で他の冒険者と合流し、巡礼門から最大4人でダンジョンへ出発できます。</p>
- <label>名前 <input id="onlineName" maxlength="16" value="旅人"></label>
- <label>職業 <select id="onlineJob">${Object.entries(JOBS).filter(([id])=>id!=='samurai').map(([id,j])=>`<option value="${id}">${j.name}</option>`).join('')}</select></label>
- ${profile?'<label><input id="resumeOnline" type="checkbox" checked> 保存したオンラインキャラクターを使用</label>':''}
+ const saved=accountCode(read(ONLINE_PROFILE));
+ openModal(studioWorld?'開発ワールドへ':'共有ワールドへ',`<p>${studioWorld?'開発テスト用の宵鐘の町に入ります。':'同じ宵鐘の町に集まり、最大4人でダンジョンへ出発できます。'}</p>
+ <label>入場方法 <select id="onlineMode">
+  ${saved?'<option value="resume">この端末のアカウントで遊ぶ</option>':''}
+  <option value="create">新しい${studioWorld?'開発':'個人'}アカウントを作る</option>
+  <option value="transfer">引き継ぎコードでログイン</option>
+ </select></label>
+ <div id="onlineCreate">
+  <label>キャラクター名 <input id="onlineName" maxlength="16" value="旅人"></label>
+  <label>職業 <select id="onlineJob">${jobOptions()}</select></label>
+ </div>
+ <label id="onlineTransfer" hidden>引き継ぎコード
+  <input type="password" id="profileCode" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="none">
+ </label>
  <p id="onlineResult" role="status"></p><button id="joinParty" class="primary">宵鐘の町へ</button>`,'join');
+ const mode=$('onlineMode');
+ const updateAccountForm=()=>{
+  $('onlineCreate').hidden=mode.value!=='create';
+  $('onlineTransfer').hidden=mode.value!=='transfer';
+  $('onlineResult').textContent='';
+ };
+ mode.onchange=updateAccountForm;
+ updateAccountForm();
  $('joinParty').onclick=async()=>{
-  const button=$('joinParty'),result=$('onlineResult');button.disabled=true;result.textContent='接続中…';
+  const button=$('joinParty'),result=$('onlineResult');
+  const profile=mode.value==='resume'?saved:mode.value==='transfer'?accountCode($('profileCode').value):null;
+  if(mode.value==='transfer'&&!profile){result.textContent='引き継ぎコードの形式を確認してください。';return;}
+  const name=$('onlineName').value,job=$('onlineJob').value;
+  button.disabled=true;mode.disabled=true;result.textContent='接続中…';
+  if(sound.enabled){sound.unlock();sound.start('home');}
   try{
    const status=await fetch('./api/realm/status',{signal:AbortSignal.timeout(5000)});
    if(!status.ok||!(await status.json()).online)throw Error('共有ワールドにはゲームサーバーが必要です。タイトルからソロで遊べます。');
    sound.start('home');
-   const next=await OnlineSession.join($('onlineName').value,$('onlineJob').value,$('resumeOnline')?.checked?profile:null);
-   if(modalKind!=='join'||!assetReady){next.leave();return;}
+   const next=await OnlineSession.join(name,job,profile);
+   if(!result.isConnected||modalKind!=='join'||!assetReady){next.leave();return;}
    write(ONLINE_PROFILE,next.profile);closeModal();beginSession(next);
   }catch(error){
    if(!result.isConnected)return;
    result.textContent=error instanceof SyntaxError?'ゲームサーバーが見つかりません。':error.message;
-   button.disabled=false;
+   button.disabled=false;mode.disabled=false;
   }
  };
 };
@@ -349,9 +384,26 @@ $('gear').onclick=()=>gear();
 function exportSave(){save();const blob=new Blob([JSON.stringify(session.save(),null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='Eclipse-v008-save.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);}
 function settings(){
  if(session.online){
-  openModal('オンライン設定',`<p>共有ワールド · 宵鐘の町</p><p>キャラクターと物語の進行はサーバーに保存されます。</p>
-  <label><input type="checkbox" id="audioEnabled" ${sound.enabled?'checked':''}> BGM・効果音</label><label>音量 <input type="range" id="volume" min="0" max="1" step=".05" value="${sound.volume}"></label><label><input type="checkbox" id="lite" ${view.lite?'checked':''}> 演出を軽減</label><button id="leaveParty">退出してタイトルへ</button>`,'onlineSettings');
+  openModal('オンライン設定',`<p>${studioWorld?'開発ワールド':'共有ワールド'} · 宵鐘の町</p><p>キャラクターと物語の進行はサーバーに保存されます。</p>
+  <label><input type="checkbox" id="audioEnabled" ${sound.enabled?'checked':''}> BGM・効果音</label><label>音量 <input type="range" id="volume" min="0" max="1" step=".05" value="${sound.volume}"></label><label><input type="checkbox" id="lite" ${view.lite?'checked':''}> 演出を軽減</label><section class="account-settings"><h3>アカウントの引き継ぎ</h3>
+  <p>別の端末で同じキャラを使う場合はコードを保管してください。コードを知っている人はこのキャラで入場できます。</p>
+  <button id="copyAccountCode">引き継ぎコードをコピー</button>
+  <button id="showAccountCode">コードを表示</button>
+  <input id="accountCodeValue" aria-label="引き継ぎコード" readonly hidden>
+  <p id="accountStatus" role="status"></p></section>
+  <button id="leaveParty">退出してタイトルへ</button>`,'onlineSettings');
   bindAudioSettings();
+  const code=session.profile;
+  const reveal=()=>{
+   const input=$('accountCodeValue');
+   input.hidden=false;input.value=code;input.focus();input.select();
+  };
+  $('showAccountCode').onclick=reveal;
+  $('copyAccountCode').onclick=async()=>{
+   const message=$('accountStatus');
+   try{await navigator.clipboard.writeText(code);message.textContent='コピーしました。';}
+   catch{if(message.isConnected)reveal();}
+  };
   $('leaveParty').onclick=()=>{session.leave();session=null;closeModal();show('title');sound.start('home');updateContinue();};
   return;
  }

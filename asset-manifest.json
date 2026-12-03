@@ -1,38 +1,38 @@
 [
   {
     "path": "assets/audio/battle-loop.wav",
-    "bytes": 784044,
-    "sha256": "f87d03cf69d0120d1719fee74dac927dcb9982a04fd1ca0de90fc84285b37093"
+    "bytes": 5969102,
+    "sha256": "c3003fbeea314604feecc667098edbf1c14235370bbb9294e8a02e2820e2e933"
   },
   {
     "path": "assets/audio/dash.mp3",
-    "bytes": 2551,
-    "sha256": "d2c1c1f3b249792c6c5e80b6048ddda61f381e370c363cb5b8a6dca7a5685933"
+    "bytes": 13059,
+    "sha256": "9b801c9e57626a01efcc18650423bef7812cfbf5cceba1d275b46b7e0bfbfc46"
   },
   {
     "path": "assets/audio/fire.mp3",
-    "bytes": 3178,
-    "sha256": "d0ebdb243da4ed5419fda912d5a84aef8fe66c18e3028a42f4b1b68fdd0b6062"
+    "bytes": 11783,
+    "sha256": "8e810c575545c92f45a23e66ef8c4480212a8d70f7c0ad7542f01a9d745bb390"
   },
   {
     "path": "assets/audio/gravity.mp3",
-    "bytes": 4850,
-    "sha256": "f2ca00d998b458be15983e260f3d1533dd267051bf6856769409f8be42341910"
+    "bytes": 44511,
+    "sha256": "0d065fdc1fe1daf88a4ad1a596c50470bab76007812936fe14397ad3d5d39016"
   },
   {
     "path": "assets/audio/heal.mp3",
-    "bytes": 4641,
-    "sha256": "07d294a0d715dec0258673f58b8dafc9403b2bca4cb7f1ef1d9271185275d94e"
+    "bytes": 87936,
+    "sha256": "bd71dd6b857e571df9c2810f36293b7f0f64a87d86bc458a630075d411efe7e4"
   },
   {
     "path": "assets/audio/home.mp3",
-    "bytes": 208396,
-    "sha256": "25aebeb5f1bc9e6946d41a2b17131f8d35bcc097f2459e56988167e1cdec6aaa"
+    "bytes": 308451,
+    "sha256": "eaab3585d502c81e608a33331effe126ead57a61fb01b0d38daf5a1e8876512f"
   },
   {
     "path": "assets/audio/sword.mp3",
-    "bytes": 2760,
-    "sha256": "4c9184f0a70c11c8748d4ff5d67477d7ea2bef97f97d3ccad3b61cf19cf59e20"
+    "bytes": 25076,
+    "sha256": "fffdbc08a350b47c066c55ed940bcd5c4bb6fe9b555c37d280b091f5f6c4bc51"
   },
   {
     "path": "assets/blind.webp",

@@ -207,7 +207,8 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
   route(route,body){
    if(route==='join'){
     if(clients.size>=POPULATION)return failure(503,'ワールドが満員です');
-    if(body?.profile&&(!profiles.has(body.profile)||activeProfile(body.profile)||profileInUse(body.profile)))return failure(409,'キャラクターが見つからないか、すでに参加しています');
+    if(body?.profile&&!profiles.has(body.profile))return failure(404,'このワールドにアカウントが見つかりません。入場先と引き継ぎコードを確認してください。');
+    if(body?.profile&&(activeProfile(body.profile)||profileInUse(body.profile)))return failure(409,'このアカウントはすでに参加しています。別の端末で退出すると入場できます。');
     const name=clean(body?.name,16),job=body?.job;
     if(!body?.profile&&(!name||!Object.hasOwn(JOBS,job)||job==='samurai'))return failure(400,'名前と職業を確認してください');
     if(!body?.profile&&profiles.size>=2000)return failure(503,'新規キャラクターの保存枠が満員です');

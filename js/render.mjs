@@ -7,7 +7,7 @@ const sealArt=new Map([
  ['orbit-north',4],['orbit-south',4],['orbit-eye',5]
 ]);
 export class Renderer{
- constructor(canvas,mini){this.c=canvas;this.g=canvas.getContext('2d',{alpha:false});this.m=mini;this.mg=mini.getContext('2d');this.images={};this.fx=[];this.particles=[];this.texts=[];this.shake=0;this.lite=matchMedia('(prefers-reduced-motion: reduce)').matches;this.resize();}
+ constructor(canvas,mini){this.c=canvas;this.g=canvas.getContext('2d',{alpha:false});this.m=mini;this.mg=mini.getContext('2d');this.images={};this.fx=[];this.particles=[];this.texts=[];this.shake=0;this.lite=matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches;this.resize();}
  async load(){await Promise.all(['heroes','enemies','court','icons','blind','dungeon-props','town','crypt','coast','spire','story-atlas','chapter-bosses'].map(async key=>{const im=new Image();im.src='assets/'+key+'.webp';await im.decode();this.images[key]=['dungeon-props','story-atlas','chapter-bosses'].includes(key)?this.cleanProps(im):im;}));}
  resize(){this.w=innerWidth;this.h=innerHeight;this.dpr=Math.min(devicePixelRatio||1,matchMedia('(pointer: coarse)').matches?1.5:2);this.c.width=this.w*this.dpr;this.c.height=this.h*this.dpr;this.zoom=this.w<600?.85:1;}
  event(e){
@@ -192,7 +192,7 @@ export class Renderer{
  }
  draw(w,dt){if(!this.images.court)return;const g=this.g,p=w.p,t=w.time,partner=w.localParty?w.allies[0]:null;this.zoom=partner?Math.min(1,this.w/610,this.h/580):this.w<600?.85:1;const center=partner?{x:(p.x+partner.x)/2,y:(p.y+partner.y)/2}:p;this.cx=Math.max(0,Math.min(WIDTH-this.w/this.zoom,center.x-this.w/this.zoom/2));this.cy=Math.max(0,Math.min(HEIGHT-this.h/this.zoom,center.y-this.h/this.zoom/2));this.shake=Math.max(0,this.shake-dt*25);g.setTransform(this.dpr,0,0,this.dpr,0,0);g.fillStyle='#080d11';g.fillRect(0,0,this.w,this.h);g.save();g.scale(this.zoom,this.zoom);g.translate(-this.cx+Math.sin(t*80)*this.shake,-this.cy+Math.cos(t*92)*this.shake);
  this.ground(w);this.landmarks(w,t);
- for(let i=0;w.zone!==-1&&i<10;i++){
+ for(let i=0;w.zone!==-1&&i<(this.lite?5:10);i++){
   const x=(i%5)*384+250,y=i<5?530:1025;
   if(x<this.cx-150||x>this.cx+this.w/this.zoom+150||y<this.cy-150||y>this.cy+this.h/this.zoom+150)continue;
   this.prop(2,x,y,34,78);

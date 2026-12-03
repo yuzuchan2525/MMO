@@ -3,6 +3,17 @@ import {newForge,readForge,equipmentStat,recordClear,upgradeEquipment,canEnterTr
 import {hasMastery,skillsFor,masteryReward,masteryTier,readMasteries,grantMastery,unlockMastery} from './mastery.mjs';
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
+export function walkActor(world,player,input,dt,casting=Boolean(player.cast)){
+ const length=Math.hypot(input.x,input.y);
+ player.walk=length>.05;
+ if(!player.walk)return;
+ player.fx=input.x/length;player.fy=input.y/length;
+ const speed=JOBS[player.job].speed*(casting?.4:1)*(player.job==='blind'&&player.talents.speed?1.22:1);
+ world.move(player,player.fx*speed*dt,player.fy*speed*dt);
+}
+export function dashActor(world,player){
+ for(let i=0;i<16;i++)world.move(player,player.fx*5,player.fy*5);
+}
 export function makeWalls(zone=0){
  const walls=new Set();
  for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
@@ -256,7 +267,7 @@ export class World{
  hurt(n){const p=this.p;if(p.inv>0||dist(p,START)<95)return;const reduction=(p.guard>0?.3:0)+this.bonus('def');n=Math.max(1,Math.round(n*(1-reduction)));p.hp-=n;p.inv=.45;this.emit('float',{x:p.x,y:p.y-65,text:'−'+n,color:'#ff8d91'});this.emit('fx',{kind:'hurt',x:p.x,y:p.y,r:45,color:'#f87171'});if(p.hp<=0){Object.assign(p,START,{hp:p.maxhp,mp:p.maxmp,inv:3,cast:null});p.gold=Math.max(0,p.gold-10);this.notice('入口で復活 · 金貨 −10');this.emit('revive');}}
  action(type,value){const p=this.p;
   if(type==='attack'){if(this.zone===-1||p.cd>0||p.cast)return false;p.cd=.38;p.pose=2;p.poseTime=.3;const e=this.target(95);if(e){p.fx=(e.x-p.x)/(dist(e,p)||1);p.fy=(e.y-p.y)/(dist(e,p)||1);const crit=this.random()<Math.min(.3,.1+p.alloc.crit*.02);this.hit(e,this.damage('attack')*(crit?1.5+p.alloc.crit*.05:1));}this.emit('fx',{kind:'slash',x:p.x,y:p.y,r:78,color:'#e6d7b8',angle:Math.atan2(p.fy,p.fx)});this.emit('sound',{name:'sword'});return true;}
-  if(type==='dash'){if(p.dash>0)return false;p.dash=p.job==='blind'?1.65:2;p.inv=p.job==='blind'?.52:.4;p.cast=null;p.poseTime=.3;p.pose=1;const old={x:p.x,y:p.y};for(let i=0;i<16;i++)this.move(p,p.fx*5,p.fy*5);this.emit('fx',{kind:'dash',...old,x2:p.x,y2:p.y,r:55,color:'#9cdde5'});this.emit('sound',{name:'dash'});return true;}
+  if(type==='dash'){if(p.dash>0)return false;p.dash=p.job==='blind'?1.65:2;p.inv=p.job==='blind'?.52:.4;p.cast=null;p.poseTime=.3;p.pose=1;const old={x:p.x,y:p.y};dashActor(this,p);this.emit('fx',{kind:'dash',...old,x2:p.x,y2:p.y,r:55,color:'#9cdde5'});this.emit('sound',{name:'dash'});return true;}
   if(type==='skill'){if(this.zone===-1)return false;const id=skillsFor(p)[value],s=SKILLS[id];if(!s||p.cast||p.cool[id]>0)return false;if(p.mp<s.cost){this.notice('MPが足りません');return false;}if(s.hp&&p.hp<=s.hp){this.notice('鬼紅桜にはHP6以上が必要です');return false;}p.mp-=s.cost;if(s.hp)p.hp-=s.hp;p.cool[id]=s.cd;p.cast={id,left:s.cast};p.pose=3;p.poseTime=s.cast+.3;this.emit('fx',{kind:'cast',x:p.x,y:p.y,r:65,color:s.color,duration:s.cast});return true;}
   if(type==='potion'){if(p.potions<=0){this.notice('回復薬がありません');return false;}if(p.hp===p.maxhp&&p.mp===p.maxmp)return false;p.potions--;p.hp=Math.min(p.maxhp,p.hp+p.maxhp*.6);p.mp=Math.min(p.maxmp,p.mp+45);this.emit('sound',{name:'heal'});this.notice('回復薬を使用');return true;}
   if(type==='stat'){if(!this.canTrain(value))return false;p.pt--;p.alloc[value]++;if(value==='maxhp'){p.maxhp+=6;p.hp+=6;}else if(value==='maxmp'){p.maxmp+=10;p.mp+=10;}else if(value==='magic')p.magic+=p.alloc.magic<=50?2:1;return true;}
@@ -336,7 +347,7 @@ export class World{
   else if(s.kind==='area')for(const t of this.enemies)if(dist(t,p)<s.range&&this.los(p,t))this.hit(t,this.damage(id));
   this.emit('fx',{kind:id==='sakura'||id==='oni'?'slash':id==='nova'?'nova':'burst',x:p.x,y:p.y,r:s.range>350?100:s.range,color:s.color,angle:Math.atan2(p.fy,p.fx)});
  }
- stepPlayer(dt,input={x:0,y:0}){const p=this.p;for(const k of ['cd','dash','inv','guard','focus','poseTime'])p[k]=Math.max(0,p[k]-dt);for(const k in p.cool)p.cool[k]=Math.max(0,p.cool[k]-dt);p.mp=Math.min(p.maxmp,p.mp+((isCaster(p.job)?4.2+p.alloc.maxmp*.11:4)+(hasMastery(p,'flow')?1.4:0))*dt);const d=Math.hypot(input.x||0,input.y||0);p.walk=d>.05;if(p.walk){p.fx=input.x/d;p.fy=input.y/d;const speed=JOBS[p.job].speed*(p.cast?.4:1)*(p.job==='blind'&&p.talents.speed?1.22:1);this.move(p,p.fx*speed*dt,p.fy*speed*dt);}if(p.poseTime<=0)p.pose=p.walk?1:0;if(p.cast){p.cast.left-=dt;if(p.cast.left<=0){const id=p.cast.id;p.cast=null;this.resolve(id);}}
+ stepPlayer(dt,input={x:0,y:0}){const p=this.p;for(const k of ['cd','dash','inv','guard','focus','poseTime'])p[k]=Math.max(0,p[k]-dt);for(const k in p.cool)p.cool[k]=Math.max(0,p.cool[k]-dt);p.mp=Math.min(p.maxmp,p.mp+((isCaster(p.job)?4.2+p.alloc.maxmp*.11:4)+(hasMastery(p,'flow')?1.4:0))*dt);walkActor(this,p,{x:input.x||0,y:input.y||0},dt);if(p.poseTime<=0)p.pose=p.walk?1:0;if(p.cast){p.cast.left-=dt;if(p.cast.left<=0){const id=p.cast.id;p.cast=null;this.resolve(id);}}
  }
  step(dt,input){
   dt=clamp(dt,0,.05);this.time+=dt;this.stepPlayer(dt,input);this.stepEnemies(dt);
