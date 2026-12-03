@@ -4,7 +4,9 @@ const TAU=Math.PI*2;
 const sealArt=new Map([
  ['bell',3],['oath',4],['flame',5],
  ['tide-low',4],['tide-high',4],
- ['orbit-north',4],['orbit-south',4],['orbit-eye',5]
+ ['orbit-north',4],['orbit-south',4],['orbit-eye',5],
+ ['ash-north',4],['ash-south',4],['maze-east',5],['maze-north',5],['maze-south',5],
+ ['keep-moon',5],['keep-sword',4],['keep-crown',3]
 ]);
 export class Renderer{
  constructor(canvas,mini){this.c=canvas;this.g=canvas.getContext('2d',{alpha:false});this.m=mini;this.mg=mini.getContext('2d');this.images={};this.fx=[];this.particles=[];this.texts=[];this.shake=0;this.wide=true;this.lite=matchMedia('(prefers-reduced-motion: reduce), (pointer: coarse)').matches;this.resize();}
@@ -134,7 +136,7 @@ export class Renderer{
   const g=this.g;
   g.drawImage(this.images[w.zone===-1?'town':ZONES[w.zone].art],0,0,WIDTH,HEIGHT);
   if(w.zone===-1)return;
-  g.fillStyle=w.zone===1?'#22101a24':'#06151d20';g.fillRect(0,0,WIDTH,HEIGHT);
+  g.fillStyle=ZONES[w.zone].tint||(w.zone===1?'#22101a24':'#06151d20');g.fillRect(0,0,WIDTH,HEIGHT);
   if(this.wallZone!==w.zone){this.wallZone=w.zone;this.wallTiles=[...w.walls].map(key=>key.split(',').map(Number));}
   for(const [x,y] of this.wallTiles){
    const a=x*TILE,b=y*TILE;

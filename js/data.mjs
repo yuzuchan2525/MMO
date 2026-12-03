@@ -1,4 +1,4 @@
-export const VERSION='0.08.8';
+export const VERSION='0.09.0';
 export const TILE=48, COLS=46, ROWS=36, WIDTH=TILE*COLS, HEIGHT=TILE*ROWS;
 export const PROMOTION_LEVEL=50;
 export const TANK_LEVEL=10, REVIVE_SECONDS=60;
@@ -74,6 +74,8 @@ export const ITEMS=[
  {id:'astral',name:'星盤の杖',slot:'weapon',atk:4,magic:30,price:235,icon:1,relics:3},
  {id:'eclipse-plate',name:'蝕紋の胸甲',slot:'armor',def:.23,price:320,icon:2,relics:6}
 ];
+export const STORY_COUNT=4;
+export const ABYSS_COUNT=3;
 export const ZONES=[
  {name:'蝕日の廃修道院',subtitle:'第一章 — 消えた鐘の音',hp:48,bossHP:540,mobXp:35,bossXp:400,boss:'鐘楼の守護者',row:0,quota:5,level:'Lv.1–5',art:'court',
   description:'鐘が止んだ夜、巡礼者たちはここで姿を消した。回廊を抜け、鐘楼の守護者を倒す。',
@@ -94,12 +96,52 @@ export const ZONES=[
   rewards:[{id:'spire-lens',name:'宵星のレンズ'},{id:'spire-brass',name:'欠けた星盤歯車'}],
   seals:[{id:'orbit-north',...point(17,9),name:'北天の星盤',clue:'灰も潮も、蝕を記録する同じ装置から流れ出していた。'},
    {id:'orbit-south',...point(23,24),name:'南天の星盤',clue:'番人が人々をさらったのは、蝕のたびに新しい鐘守を探すためだった。'},
-   {id:'orbit-eye',...point(34,12),name:'観測のレンズ',clue:'番人を止めれば、次の鐘の音は町の人々が選べる。'}]}
+   {id:'orbit-eye',...point(34,12),name:'観測のレンズ',clue:'番人を止めれば、次の鐘の音は町の人々が選べる。'}]},
+ {name:'灰冠の地下王墓',subtitle:'深淵 I — 灰の王座',level:'Lv.18+',minLevel:18,art:'crypt',tint:'#a937282a',row:0,
+  hp:300,bossHP:9200,mobXp:205,bossXp:1700,boss:'灰冠王アルゴル',quota:10,fragments:7,rewards:[],
+  description:'二つの墓標の封印を解く。灰冠王の突進をかわした直後が反撃の機会。',
+  seals:[{id:'ash-north',...point(20,8),name:'王の墓標',clue:'灰冠王は直線に長く突進する。進路から横に外れよう。'},
+   {id:'ash-south',...point(31,27),name:'騎士の墓標',clue:'灰の王は瀕死になると攻撃の間隔が短くなる。'}],
+  encounter:{damage:30,mobDamage:22,variant:0,patterns:['charge','circle','charge','cross','ring']}},
+ {name:'星喰らいの迷宮',subtitle:'深淵 II — 失われた星図',level:'Lv.28+',minLevel:28,art:'spire',tint:'#6630a139',row:1,
+  hp:430,bossHP:17500,mobXp:260,bossXp:2450,boss:'星喰らいネブラ',quota:12,fragments:9,rewards:[],
+  description:'三つの星図を復元する。星喰らいは広い輪状攻撃と中心を焼く攻撃を交互に放つ。',
+  seals:[{id:'maze-east',...point(35,8),name:'東の星図',clue:'輪が現れたら中心の空白に入れる。'},
+   {id:'maze-north',...point(16,6),name:'北の星図',clue:'次の中心攻撃からは距離を取ろう。'},
+   {id:'maze-south',...point(30,29),name:'南の星図',clue:'三枚の星図がそろい、東の祭壇に星喰らいが現れる。'}],
+  encounter:{damage:43,mobDamage:29,variant:1,patterns:['ring','circle','cross','ring','circle']}},
+ {name:'無月の黒城',subtitle:'深淵 III — 月蝕の玉座',level:'Lv.40+',minLevel:40,art:'court',tint:'#315b8b39',row:0,
+  hp:610,bossHP:29500,mobXp:310,bossXp:3550,boss:'無月帝ヴェルド',quota:14,fragments:14,rewards:[],
+  description:'黒城の三つの紋章を破る。無月帝は十字と突進で陣形を崩し、最後は素早い連撃に移る。',
+  seals:[{id:'keep-moon',...point(19,7),name:'月の紋章',clue:'十字の予兆を見たら斜めへ。'},
+   {id:'keep-sword',...point(24,27),name:'剣の紋章',clue:'突進の直線に味方が集まらないように。'},
+   {id:'keep-crown',...point(36,23),name:'冠の紋章',clue:'残り体力がわずかになると無月帝は暴走する。'}],
+  encounter:{damage:55,mobDamage:38,variant:0,patterns:['cross','charge','cross','ring','circle']}},
+ {name:'落星の祭壇',subtitle:'緊急 — 宵鐘を裂く星火',level:'Lv.30+',minLevel:30,requiresZone:4,art:'coast',tint:'#b545233c',row:1,
+  hp:380,bossHP:23000,mobXp:0,bossXp:3600,boss:'落星竜イグニス',quota:0,fragments:12,cores:2,rewards:[],seals:[],
+  description:'灰冠王を突破した旅人に向けた緊急討伐。突進と落星の輪が短い間隔で迫る。',
+  encounter:{damage:53,mobDamage:0,variant:1,patterns:['charge','ring','charge','cross','circle']}},
+ {name:'虚蝕の大聖殿',subtitle:'緊急 — 虚蝕の鐘鳴り',level:'Lv.45+',minLevel:45,requiresZone:5,art:'crypt',tint:'#5425a14d',row:0,
+  hp:520,bossHP:39500,mobXp:0,bossXp:5200,boss:'虚蝕神モルティス',quota:0,fragments:20,cores:3,rewards:[],seals:[],
+  description:'星喰らいを突破した旅人向け。十字、輪、足元への詠唱を素早く見分ける。',
+  encounter:{damage:66,mobDamage:0,variant:0,patterns:['cross','ring','circle','cross','charge']}}
 ];
 
 export const completed=stage=>Boolean(stage?.clear||stage?.completed);
-export const canEnterZone=(world,index)=>world.storyAccepted&&Number.isInteger(index)&&index>=0&&index<ZONES.length&&
- (index===0||completed(world.progress[index-1]));
+export function canEnterZone(world,index){
+ const zone=ZONES[index];
+ if(!world.storyAccepted||!Number.isInteger(index)||!zone)return false;
+ if(index<STORY_COUNT)return index===0||completed(world.progress[index-1]);
+ return (world.p||world.player).lv>=zone.minLevel&&completed(world.progress[zone.requiresZone??index-1]);
+}
+
+export const EMERGENCY_LIMIT=8*60;
+export function emergencyAt(now){
+ const interval=30*60*1000,duration=15*60*1000;
+ const cycle=Math.floor(now/interval),startsAt=cycle*interval;
+ return {cycle,zone:STORY_COUNT+ABYSS_COUNT+cycle%2,startsAt,endsAt:startsAt+duration,
+  open:now<startsAt+duration,nextAt:startsAt+interval};
+}
 
 export function objective(world,compact=false){
  const patrol=world.p.patrolKills;
@@ -108,7 +150,7 @@ export function objective(world,compact=false){
   return compact?`巡回討伐 ${patrol}/12`:'巡回依頼 · 地下聖堂の魔物 '+patrol+'/12';
  }
  if(world.zone===-1){
-  if(completed(world.progress[3]))return world.p.epilogueReward?'物語「星蝕の巡礼」完結':'鐘守イリスに星盤の真相を報告する';
+  if(completed(world.progress[3]))return world.p.epilogueReward?'巡礼門・募集から深淵へ':'鐘守イリスに星盤の真相を報告する';
   if(completed(world.progress[2]))return '巡礼門から星蝕の観測塔へ';
   if(completed(world.progress[1])&&world.p.storyReward)return '巡礼門から潮蝕の回廊へ';
   if(completed(world.progress[1]))return '鐘守イリスに報告する';
@@ -116,7 +158,7 @@ export function objective(world,compact=false){
   return world.storyAccepted?'巡礼門から蝕日の廃修道院へ':'鐘守イリスから依頼を受ける';
  }
  const zone=ZONES[world.zone],progress=world.progress[world.zone];
- if(progress.clear)return world.zone===0||world.zone===2?'東の門から'+ZONES[world.zone+1].name+'へ':'町へ戻り鐘守イリスに報告する';
+ if(progress.clear)return world.zone>=STORY_COUNT?'討伐完了 · 町へ帰還':world.zone===0||world.zone===2?'東の門から'+ZONES[world.zone+1].name+'へ':'町へ戻り鐘守イリスに報告する';
  const remaining=zone.seals.filter(seal=>!progress.seals.includes(seal.id));
  if(progress.kills>=zone.quota&&!remaining.length)return compact?'ボス討伐':zone.boss+'を倒す';
  const tasks=[];

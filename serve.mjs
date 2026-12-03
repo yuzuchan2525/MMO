@@ -12,7 +12,7 @@ import {attachRealmSocket} from './realtime.mjs';
 
 const root=dirname(fileURLToPath(import.meta.url));
 const MAX_ROOMS=32, MAX_PARTY=4, IDLE_LIMIT=60_000;
-const commands=new Set(['attack','dash','skill','potion','interact','travel','stat','buy','equip','forge','mastery','talent','promote','job','learn']);
+const commands=new Set(['attack','dash','skill','potion','interact','travel','trial','stat','buy','equip','forge','mastery','talent','promote','job','learn','rune-upgrade','rune-equip']);
 const contentTypes={'.html':'text/html; charset=utf-8','.css':'text/css','.mjs':'text/javascript','.png':'image/png','.webp':'image/webp','.mp3':'audio/mpeg','.wav':'audio/wav','.json':'application/json'};
 const playableTypes=new Set(Object.keys(contentTypes));
 const allowedCommand=c=>c&&commands.has(c.type)&&(c.value==null||typeof c.value==='string'&&c.value.length<=24||Number.isInteger(c.value)&&c.value>=0&&c.value<5);

@@ -1,5 +1,5 @@
-import {JOBS,SKILLS,ITEMS,ZONES,PROMOTION_LEVEL,xpGoal,TOWN,objective,isCaster,VERSION,canEnterZone,GATE,START,RECALL,completed,isStartingJob,TANK_LEVEL} from './data.mjs';
-import {MAX_RANK,atSmith,canEnterTrial,emberReward,equipmentStat,forgeOffer,trialRegions} from './progression.mjs';
+import {JOBS,SKILLS,ITEMS,ZONES,STORY_COUNT,ABYSS_COUNT,PROMOTION_LEVEL,xpGoal,TOWN,objective,isCaster,VERSION,canEnterZone,GATE,START,RECALL,completed,isStartingJob,TANK_LEVEL,emergencyAt} from './data.mjs';
+import {MAX_RANK,atSmith,canEnterTrial,emberReward,equipmentStat,forgeOffer,trialRegions,RUNES,RUNE_SLOTS,RUNE_MAX,runeOffer} from './progression.mjs';
 import {TREE,canUnlock,hasMastery,mastery,skillsFor} from './mastery.mjs';
 import {SPELLBOOK,spellLearned,canBecomeTank,atGuild,jobLevel} from './spells.mjs';
 import {World,LocalSession,dist,downed} from './engine.mjs';
@@ -97,7 +97,7 @@ function addLog(text){
 function showResult(entries){
  if(!entries.length)return;
  const receipt=entries[0].receipt,zone=ZONES[receipt.zone];
- openModal(receipt.trial?'深蝕の試練 踏破':'討伐完了',`
+ openModal(zone.cores?'緊急討伐 完了':receipt.trial?'深蝕の試練 踏破':'討伐完了',`
   <div class="result-hero ${zone.art}"><div class="result-caption">
    <small>${zone.name}</small><h3>${zone.boss}</h3><span>討伐時間 ${receipt.seconds}秒</span>
   </div></div>
@@ -107,9 +107,11 @@ function showResult(entries){
    <div>${icon(0,'reward-art')}<small>金貨</small><strong>+${r.gold}</strong></div>
    ${r.embers?`<div class="ember-reward">${icon(3,'reward-art')}<small>星蝕の残火</small><strong>+${r.embers}</strong></div>`:''}
    ${r.masteryPoints?`<div>${icon(1,'reward-art')}<small>職業熟練</small><strong>+${r.masteryPoints}</strong></div>`:''}
+   ${r.fragments?`<div>${icon(7,'reward-art')}<small>深淵の刻片</small><strong>+${r.fragments}</strong></div>`:''}
+   ${r.cores?`<div>${icon(11,'reward-art')}<small>災厄の核</small><strong>+${r.cores}</strong></div>`:''}
    ${r.potions?`<div>${icon(2,'reward-art')}<small>回復薬</small><strong>+${r.potions}</strong></div>`:''}
    ${zone.rewards.filter(reward=>r.relics.includes(reward.id)).map(reward=>`<div class="relic-card">${icon(4+r.zone*2+zone.rewards.indexOf(reward),'reward-art')}<small>新しい遺物</small><strong>${reward.name}</strong></div>`).join('')}
-   </div><p class="result-damage">ボスに与えたダメージ ${r.damage.toLocaleString('ja-JP')}</p>
+   </div>${r.repeat?'<p>この回の緊急討伐報酬は受取済みです。</p>':''}<p class="result-damage">ボスに与えたダメージ ${r.damage.toLocaleString('ja-JP')}</p>
   </section>`).join('')}</div><div class="result-footer"><button id="resultDone" class="primary">冒険に戻る</button></div>`,'result');
  for(const [i,entry] of entries.entries())$('panelBody').querySelector(`[data-reward-name="${i}"]`).textContent=entry.name;
  $('resultDone').textContent=session.world.zone===-1?'町に戻る':'閉じる';
@@ -175,26 +177,46 @@ function recruitment(){
  openModal('巡礼の募集掲示板','<div id="realmBoard"></div>','recruitment');
  boardKey=null;refreshBoard(session.world);
 }
+function entryRequirement(zone,index){
+ const prior=ZONES[zone.requiresZone??index-1];
+ return zone.minLevel?`Lv.${zone.minLevel}・${prior.name}を踏破`:'前の章を踏破';
+}
+function boardArea(world,zone,index){
+ const unlocked=canEnterZone(world,index);
+ return `<section class="board-area ${zone.art}"><div><small>${zone.subtitle} · ${zone.level}</small>
+  <h3>${zone.name}</h3>${zone.encounter?`<p>${unlocked?zone.description:entryRequirement(zone,index)}</p>`:''}
+  <button data-op="create" data-zone="${index}" ${unlocked?'':'disabled'}>${unlocked?(zone.cores?'緊急を募集':'通常を募集'):'未解放'}</button>
+  ${canEnterZone(world,index)&&canEnterTrial(world,index)?`<button class="trial-button" data-op="create" data-trial="yes" data-zone="${index}">試練を募集</button>`:''}</div></section>`;
+}
 function refreshBoard(world){
- const {party,listings,location}=world.realm;
- const key=JSON.stringify([party&&[party.id,party.leader,party.zone,party.trial,party.members.length],listings,location,world.storyAccepted,world.progress.map(completed),session.socialError]);
+ const {party,listings,location,emergency}=world.realm;
+ const key=JSON.stringify([party&&[party.id,party.leader,party.zone,party.trial,party.members.length],listings,location,emergency,world.p.lv,world.p.runes.lastEmergency,world.storyAccepted,world.progress.map(completed),session.socialError]);
  if(boardKey===key)return;
  boardKey=key;
+ const available=(zone,index)=>canEnterZone(world,index)&&(!zone.cores||emergency?.open&&emergency.zone===index);
+ const emergencyZone=emergency&&ZONES[emergency.zone];
+ const timeLabel=time=>new Date(time).toLocaleTimeString('ja-JP',{hour:'2-digit',minute:'2-digit'});
+ const emergencyBoard=emergencyZone?`<section class="emergency-board"><h3>緊急クエスト</h3>
+  ${emergency.open?`<p>${emergencyZone.boss} · ${timeLabel(emergency.endsAt)}まで受付 · 制限8分</p>
+  ${world.p.runes.lastEmergency>=emergency.cycle?'<p>この回の報酬は受取済みです。</p>':''}
+  ${party?'':boardArea(world,emergencyZone,emergency.zone)}`:`<p>次の発生 ${timeLabel(emergency.nextAt)} · ${ZONES[emergencyAt(emergency.nextAt).zone].boss}</p>`}</section>`:'';
+ const storyAreas=`<h3>物語の巡礼</h3><div class="board-areas">${ZONES.slice(0,STORY_COUNT).map((zone,i)=>boardArea(world,zone,i)).join('')}</div>`;
+ const abyssAreas=`<h3>深淵ダンジョン</h3><div class="board-areas">${ZONES.slice(STORY_COUNT,STORY_COUNT+ABYSS_COUNT).map((zone,i)=>boardArea(world,zone,i+STORY_COUNT)).join('')}</div>`;
  const controls=location==='dungeon'?'<button data-op="return">巡礼を離脱して町へ</button>':
   party?`<div class="board-active"><strong>${ZONES[party.zone].name} · ${party.trial?'深蝕の試練':'通常'}</strong><p>${party.members.length}/4人 · ${party.leader?'あなたがリーダー':'リーダーの出発を待っています'}</p>
    ${party.leader?'<button class="primary" data-op="start">巡礼に出発</button> ':''}<button data-op="leave">パーティを抜ける</button>
-   ${party.leader?`<label>巡礼先 <select id="partyDestination">${ZONES.map((zone,i)=>`<option value="${i}" ${i===party.zone?'selected':''} ${canEnterZone(world,i)?'':'disabled'}>${zone.name}</option>`).join('')}</select></label><label class="trial-choice"><input id="partyTrial" type="checkbox" ${party.trial?'checked':''}> 深蝕の試練</label><button data-op="destination">行き先を変更</button>`:''}</div>`:
-  `<div class="board-areas">${ZONES.map((zone,i)=>`<section class="board-area ${zone.art}"><div><small>${zone.subtitle} · 推奨 ${zone.level}</small><h3>${zone.name}</h3><button data-op="create" data-zone="${i}" ${canEnterZone(world,i)?'':'disabled'}>${canEnterZone(world,i)?'通常を募集':'未解放'}</button> ${canEnterTrial(world,i)?`<button class="trial-button" data-op="create" data-trial="yes" data-zone="${i}">試練を募集</button>`:''}</div></section>`).join('')}</div>
+   ${party.leader?`<label>巡礼先 <select id="partyDestination">${ZONES.map((zone,i)=>`<option value="${i}" ${i===party.zone?'selected':''} ${available(zone,i)?'':'disabled'}>${zone.name}</option>`).join('')}</select></label><label class="trial-choice"><input id="partyTrial" type="checkbox" ${party.trial?'checked':''}> 深蝕の試練</label><button data-op="destination">行き先を変更</button>`:''}</div>`:
+  `${completed(world.progress[STORY_COUNT-1])?abyssAreas+storyAreas:storyAreas+abyssAreas}
    <h3 class="board-list-title">募集中のパーティ</h3>${listings.length?listings.map((listing,i)=>`<div class="board-list"><div><strong>${ZONES[listing.zone].name}${listing.trial?' · 試練':''}</strong><small data-leader="${i}"></small></div><button data-op="join" data-index="${i}" ${canEnterZone(world,listing.zone)&&(!listing.trial||canEnterTrial(world,listing.zone))?'':'disabled'}>参加 ${listing.count}/4</button></div>`).join(''):'<p>現在募集中のパーティはありません。</p>'}`;
  const panel=$('realmBoard');
- panel.innerHTML=controls+'<p id="boardStatus" role="status"></p>';
+ panel.innerHTML=(location==='town'?emergencyBoard:'')+controls+'<p id="boardStatus" role="status"></p>';
  $('boardStatus').textContent=session.socialError||(!world.storyAccepted?'鐘守イリスから巡礼の依頼を受けると募集に参加できます。':'');
  panel.querySelectorAll('[data-leader]').forEach(el=>el.textContent=listings[Number(el.dataset.leader)].leader+'の募集');
  panel.querySelectorAll('[data-op]').forEach(button=>button.onclick=async()=>{
   if(session.socialBusy)return;
   const current=session,op=button.dataset.op;
   const args=op==='create'?{zone:Number(button.dataset.zone),trial:button.dataset.trial==='yes'}:op==='join'?{id:listings[Number(button.dataset.index)].id}:
-   op==='destination'?{zone:Number($('partyDestination').value),trial:$('partyTrial').checked}:{};
+   op==='destination'?{zone:Number($('partyDestination').value),trial:!ZONES[Number($('partyDestination').value)]?.cores&&$('partyTrial').checked}:{};
   current.socialBusy=true;button.disabled=true;
   try{
    await current.social(op,args);
@@ -302,8 +324,8 @@ function recordLedger(player){
  return `<div class="forge-records">${ZONES.map((zone,index)=>{
   const record=player.forge.records[index];
   return `<section class="forge-record ${zone.art}"><div><h3>${zone.name}</h3>
-   <div><span>通常</span><b>${record.clears}回</b><small>${formatTime(record.best)}</small></div>
-   <div><span>深蝕の試練</span><b>${record.trialClears}回</b><small>${formatTime(record.bestTrial)}</small></div></div></section>`;
+   <div><span>${zone.cores?'緊急':'通常'}</span><b>${record.clears}回</b><small>${formatTime(record.best)}</small></div>
+   ${zone.cores?'':`<div><span>深蝕の試練</span><b>${record.trialClears}回</b><small>${formatTime(record.bestTrial)}</small></div>`}</div></section>`;
  }).join('')}</div>`;
 }
 function equipmentCard(player,item,atShop){
@@ -331,15 +353,37 @@ function gear(seat=1,tab='weapon'){
  openModal('鍛冶と装備',partyTabs(seat)+`<header class="forge-summary"><div>
   <h3>ガロンの工房</h3><p>${atShop?'装備の購入と強化ができます。':'強化と購入は宵鐘の町の鍛冶師ガロンへ。'}</p></div>
   <dl><div><dt>星蝕の残火</dt><dd>${player.forge.embers}</dd></div><div><dt>所持金</dt><dd>${player.gold.toLocaleString('ja-JP')} G</dd></div></dl></header>
-  <nav class="forge-tabs" aria-label="鍛冶の表示">${Object.entries({weapon:'武器',armor:'防具',records:'討伐記録'}).map(([key,label])=>
+  <nav class="forge-tabs" aria-label="鍛冶の表示">${Object.entries({weapon:'武器',armor:'防具',runes:'ルーン',records:'討伐記録'}).map(([key,label])=>
    `<button aria-pressed="${key===tab}" data-forge-tab="${key}">${label}</button>`).join('')}</nav>
-  ${tab==='records'?recordLedger(player):`<div class="forge-grid">${ITEMS.filter(item=>item.slot===tab).map(item=>equipmentCard(player,item,atShop)).join('')}</div>`}
-  <p class="forge-note">ボス討伐で残火を獲得。各ダンジョンを一度踏破すると、次の入場から深蝕の試練を選べます。</p>`,'gear');
+  ${tab==='records'?recordLedger(player):tab==='runes'?runePanel(world,player):`<div class="forge-grid">${ITEMS.filter(item=>item.slot===tab).map(item=>equipmentCard(player,item,atShop)).join('')}</div>`}
+  ${tab==='runes'?'':'<p class="forge-note">ボス討伐で残火を獲得。通常のダンジョンを踏破すると深蝕の試練を選べます。</p>'}`,'gear');
  bindPartyTabs(next=>gear(next,tab));
  $('panelBody').querySelectorAll('[data-forge-tab]').forEach(button=>button.onclick=()=>gear(seat,button.dataset.forgeTab));
  $('panelBody').querySelectorAll('[data-item]').forEach(button=>button.onclick=()=>menuAction(
   player.owned.includes(button.dataset.item)?'equip':'buy',button.dataset.item,()=>gear(seat,tab),seat));
  $('panelBody').querySelectorAll('[data-forge]').forEach(button=>button.onclick=()=>menuAction('forge',button.dataset.forge,()=>gear(seat,tab),seat));
+ $('panelBody').querySelectorAll('[data-rune-action]').forEach(button=>button.onclick=()=>menuAction(
+  button.dataset.runeAction,button.dataset.rune,()=>gear(seat,tab),seat));
+}
+function runePanel(world,player){
+ const state=player.runes,atTown=world.zone===-1;
+ return `<p class="rune-supplies"><strong>深淵の刻片 ${state.fragments.toLocaleString('ja-JP')}</strong><strong>災厄の核 ${state.cores.toLocaleString('ja-JP')}</strong></p>
+  <p>深淵の刻片は深淵ダンジョンと緊急討伐で入手。+7以上に必要な災厄の核は緊急討伐で入手できます。刻印は町で変更できます。</p>
+  ${RUNE_SLOTS.map(slot=>{
+   const unlocked=completed(world.progress[slot.gate]);
+   return `<section class="rune-slot"><h3>${slot.name} <small>${unlocked?'装備枠解放済み':ZONES[slot.gate].name+'を踏破で解放'}</small></h3>
+    <div class="forge-grid">${Object.entries(RUNES).filter(([,rune])=>rune.slot===slot.id).map(([id,rune])=>{
+     const offer=runeOffer(player,id),equipped=state.equipped[slot.id]===id,atMax=offer.rank===RUNE_MAX;
+     const gate=completed(world.progress[offer.gate]);
+     const affordable=state.fragments>=offer.fragments&&state.cores>=offer.cores;
+     const effect=rank=>(+(rune.rate*rank*(rune.stat==='mp'?1:100)).toFixed(2))+(rune.stat==='mp'?' MP':'%');
+     return `<article class="forge-item ${equipped?'is-equipped':''}"><div class="forge-item-head">${icon(rune.icon)}
+      <div><h3>${rune.name} ${offer.rank?`<em>+${offer.rank}</em>`:''}</h3><small>${rune.label} +${effect(offer.rank)}${atMax?'':` → +${effect(offer.next)}`}</small></div>
+      <button data-rune-action="rune-equip" data-rune="${id}" ${atTown&&unlocked&&offer.rank&&!equipped?'':'disabled'}>${equipped?'装備中':'装備'}</button></div>
+      ${atMax?'<p>最高段階</p>':`<div class="forge-footer"><small>刻片 ${offer.fragments}${offer.cores?' · 核 '+offer.cores:''}${gate?'':' · '+ZONES[offer.gate].name+'を踏破'}</small>
+      <button class="primary" data-rune-action="rune-upgrade" data-rune="${id}" ${atTown&&gate&&affordable?'':'disabled'}>${offer.rank?`+${offer.next} に強化`:'作成'}</button></div>`}</article>`;
+    }).join('')}</div></section>`;
+  }).join('')}`;
 }
 function spellShop(seat=1){
  const p=actorFor(seat),world=session.world,offers=SPELLBOOK[p.job]||{};
@@ -382,17 +426,19 @@ const mapPins=[
  {name:ZONES[0].name,x:31,y:36},
  {name:ZONES[1].name,x:54,y:78},
  {name:ZONES[2].name,x:80,y:56},
- {name:ZONES[3].name,x:83,y:16}
+ {name:ZONES[3].name,x:83,y:16},
+ ...ZONES.slice(STORY_COUNT).map(zone=>({name:zone.name}))
 ];
 function travelMap(atGate=false,seat=1){
  const world=session.world;
  let selected=world.zone+1;
  if(atGate){
-  const next=ZONES.findIndex((_,i)=>canEnterZone(world,i)&&!completed(world.progress[i]));
-  selected=next>=0?next+1:Math.max(1,world.progress.filter(completed).length);
+  const next=ZONES.findIndex((zone,i)=>!zone.cores&&canEnterZone(world,i)&&!completed(world.progress[i]));
+  selected=next>=0?next+1:Math.max(1,world.progress.slice(0,STORY_COUNT+ABYSS_COUNT).filter(completed).length);
  }
  openModal(atGate?'巡礼門':'旅の地図',`<div class="travel-layout">
-  <div class="map-scene" aria-label="巡礼路の世界地図">${mapPins.map((pin,i)=>`<button class="map-pin" data-pin="${i}" style="left:${pin.x}%;top:${pin.y}%" aria-label="${pin.name}"><span></span><b>${pin.name}</b></button>`).join('')}</div>
+  <div><div class="map-scene" aria-label="巡礼路の世界地図">${mapPins.slice(0,STORY_COUNT+1).map((pin,i)=>`<button class="map-pin" data-pin="${i}" style="left:${pin.x}%;top:${pin.y}%" aria-label="${pin.name}"><span></span><b>${pin.name}</b></button>`).join('')}</div>
+  <nav class="endgame-map" aria-label="深淵と緊急の行き先">${mapPins.slice(STORY_COUNT+1).map((pin,i)=>`<button data-pin="${STORY_COUNT+1+i}">${pin.name}</button>`).join('')}</nav></div>
   <div id="mapDetails" class="map-details"></div></div>`,'map');
  function select(index){
   selected=index;const zone=ZONES[index-1],progress=world.progress[index-1];
@@ -402,8 +448,9 @@ function travelMap(atGate=false,seat=1){
   const text=zone?.description||'鐘守イリス、鍛冶師ガロン、宿屋のミラが暮らす巡礼路の拠点。';
   $('mapDetails').innerHTML=`<div class="area-preview ${image}"></div><p class="area-status">${status}</p>
    <h3>${mapPins[index].name}</h3><p>${text}</p>
-   ${zone?`<dl><div><dt>推奨</dt><dd>${zone.level}</dd></div><div><dt>遺物</dt><dd>${found}/${zone.rewards.length}</dd></div></dl>`:''}
-   ${atGate&&index>0?`<button id="enterLocation" class="primary" ${canEnterZone(world,index-1)?'':'disabled'}>通常の巡礼</button>
+   ${zone?`<dl><div><dt>目安</dt><dd>${zone.level}</dd></div>${zone.rewards.length?`<div><dt>遺物</dt><dd>${found}/${zone.rewards.length}</dd></div>`:''}</dl>`:''}
+   ${zone?.encounter&&!canEnterZone(world,index-1)?`<p>解放条件 ${entryRequirement(zone,index-1)}</p>`:''}
+   ${zone?.cores?'<p>緊急クエストは共有ワールドの募集掲示板から参加できます。</p>':atGate&&index>0?`<button id="enterLocation" class="primary" ${canEnterZone(world,index-1)?'':'disabled'}>通常の巡礼</button>
     <button id="enterTrial" class="trial-button" ${canEnterTrial(world,index-1)?'':'disabled'}>深蝕の試練</button>
     <p class="trial-copy">残火 ${emberReward(index-1,false)} / 試練 ${emberReward(index-1,true)}。通常を踏破すると試練が解放されます。</p>`:''}`;
   const enter=$('enterLocation');
@@ -431,7 +478,8 @@ function journal(){
   if(index===-1){
    $('chapterDetails').innerHTML=`<p class="area-status">${world.zone===-1?TOWN.name:ZONES[world.zone].name}</p>
     <h3>${objective(world)}</h3><p>章ボスの討伐報酬で手に入る遺物は、鍛冶師ガロンの装備解放につながります。</p>
-    <div class="journal-count"><span>章の踏破</span><strong>${world.progress.filter(completed).length} / ${ZONES.length}</strong></div>
+    <div class="journal-count"><span>章の踏破</span><strong>${world.progress.slice(0,STORY_COUNT).filter(completed).length} / ${STORY_COUNT}</strong></div>
+    <div class="journal-count"><span>深淵の踏破</span><strong>${world.progress.slice(STORY_COUNT,STORY_COUNT+ABYSS_COUNT).filter(completed).length} / ${ABYSS_COUNT}</strong></div>
     <div class="journal-count"><span>発見した遺物</span><strong>${world.p.relics.length} / ${ZONES.flatMap(zone=>zone.rewards).length}</strong></div>`;
    return;
   }
@@ -522,10 +570,13 @@ function updateHUD(){if(!session)return;const w=session.world,p=w.p;updateIntera
  const coreControls=['attack','dash','potion','interact'];
  for(const id of coreControls)$(id).disabled=downed(p);
  if(w.realm){const scope=$('chatScope'),input=$('chatText');scope.options[0].disabled=w.zone!==-1;scope.options[1].disabled=!w.realm.party;if(scope.selectedOptions[0]?.disabled)scope.value=w.zone===-1?'town':'party';input.disabled=w.zone!==-1&&!w.realm.party;} $('game').classList.toggle('in-town',w.zone===-1);$('playerName').title=$('playerName').textContent=`${p.name} · Lv.${p.lv} ${JOBS[p.job].name}`;for(const [key,current,max] of [['hp',p.hp,p.maxhp],['mp',p.mp,p.maxmp],['xp',p.xp,xpGoal(p.lv)]]){$(key+'bar').style.width=Math.max(0,Math.min(100,current/max*100))+'%';$(key+'text').textContent=key.toUpperCase()+' '+Math.ceil(current)+' / '+max;}$('zoneName').textContent=w.zone===-1?TOWN.name:ZONES[w.zone].name+(w.trial?' · 深蝕の試練':'');$('game').classList.toggle('trial-run',Boolean(w.trial));$('partyInfo').textContent=session.online?(session.status||`町 ${w.realm.townPopulation}人 · ワールド ${w.realm.population}人`):'';
+ const emergency=w.realm?.emergency;
+ $('recruit').classList.toggle('event-open',Boolean(emergency?.open));
+ $('recruit').title=emergency?.open?'緊急クエスト受付中 · '+ZONES[emergency.zone].boss:'巡礼の募集掲示板';
  $('partyInfo').classList.toggle('connection-status',Boolean(session.status));
  $('questDetail').textContent=objective(w);
  $('questSummary').textContent=objective(w,true);
- const boss=w.enemies.find(e=>e.boss&&e.hp>0);$('bossHud').classList.toggle('hidden',!boss);if(boss){$('bossName').textContent=ZONES[w.zone].boss;$('bossEmblem').dataset.zone=w.zone;$('bossPhase').textContent=boss.duelAt!==undefined?'再戦':boss.phase===2?'第二形態':'第一形態';$('bossbar').style.width=boss.hp/boss.max*100+'%';$('bosstext').textContent=Math.ceil(boss.hp).toLocaleString('ja-JP')+' / '+boss.max.toLocaleString('ja-JP');}$('potionCount').textContent=`回復薬 ${p.potions} · R`;$('dashCool').textContent=p.dash>0?p.dash.toFixed(1):'';$('dashCool').classList.toggle('hidden',p.dash<=0);[...$('skills').children].forEach((b,i)=>{const id=skillsFor(p)[i],s=SKILLS[id],cd=p.cool[id]||0,c=b.querySelector('.cool');b.disabled=downed(p);const locked=!spellLearned(p,id);c.textContent=locked?'未習得':cd>0?cd.toFixed(1):'MP不足';c.classList.toggle('hidden',!locked&&cd<=0&&p.mp>=s.cost);});$('castbar').classList.toggle('hidden',!p.cast);if(p.cast){$('castLabel').textContent=SKILLS[p.cast.id].name+(p.job==='mage'||p.job==='healer'?' · 詠唱':' · 構え');$('castFill').style.width=(1-p.cast.left/SKILLS[p.cast.id].cast)*100+'%';}}
+ const boss=w.enemies.find(e=>e.boss&&e.hp>0);$('bossHud').classList.toggle('hidden',!boss);if(boss){$('bossName').textContent=ZONES[w.zone].boss;$('bossEmblem').dataset.zone=w.zone;$('bossPhase').textContent=boss.duelAt!==undefined?'再戦':(boss.phase===3?'暴走':boss.phase===2?'第二形態':'第一形態')+(w.realm?.raidSeconds!=null?' · 残り '+formatTime(w.realm.raidSeconds):'');$('bossbar').style.width=boss.hp/boss.max*100+'%';$('bosstext').textContent=Math.ceil(boss.hp).toLocaleString('ja-JP')+' / '+boss.max.toLocaleString('ja-JP');}$('potionCount').textContent=`回復薬 ${p.potions} · R`;$('dashCool').textContent=p.dash>0?p.dash.toFixed(1):'';$('dashCool').classList.toggle('hidden',p.dash<=0);[...$('skills').children].forEach((b,i)=>{const id=skillsFor(p)[i],s=SKILLS[id],cd=p.cool[id]||0,c=b.querySelector('.cool');b.disabled=downed(p);const locked=!spellLearned(p,id);c.textContent=locked?'未習得':cd>0?cd.toFixed(1):'MP不足';c.classList.toggle('hidden',!locked&&cd<=0&&p.mp>=s.cost);});$('castbar').classList.toggle('hidden',!p.cast);if(p.cast){$('castLabel').textContent=SKILLS[p.cast.id].name+(p.job==='mage'||p.job==='healer'?' · 詠唱':' · 構え');$('castFill').style.width=(1-p.cast.left/SKILLS[p.cast.id].cast)*100+'%';}}
 window.addEventListener('keydown',e=>{if(e.target===$('chatToggle')&&['Enter','Space'].includes(e.code))return;if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;if(e.code==='Escape'){if(!$('modal').classList.contains('hidden'))closeModal();else if(screen==='game')settings();return;}if(screen!=='game'||paused)return;if(!e.repeat&&session.online&&e.code==='Enter'){e.preventDefault();setChatOpen(true);$('chatText').focus();return;}if(!e.repeat&&e.code==='KeyM'){travelMap();return;}if(!e.repeat&&e.code==='KeyJ'){journal();return;}if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;
 if(session.guest){
  const secondary={Enter:['attack'],KeyU:['skill',0],KeyI:['skill',1],KeyO:['skill',2],KeyP:['skill',3],ShiftRight:['dash'],ControlRight:['interact'],Backspace:['potion']};
@@ -548,7 +599,7 @@ function guestInput(){
  return arrows;
 }
 function frame(now){const dt=Math.min(.05,(now-last)/1000||0);last=now;if(session&&screen==='game'){if((!paused||session.online)&&!document.hidden){debt+=dt;const input={x:joy.x+(keys.has('KeyD')||!session.guest&&keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||!session.guest&&keys.has('ArrowLeft')?1:0),y:joy.y+(keys.has('KeyS')||!session.guest&&keys.has('ArrowDown')?1:0)-(keys.has('KeyW')||!session.guest&&keys.has('ArrowUp')?1:0)};const second=session.guest?guestInput():undefined;while(debt>=1/60){session.tick(1/60,paused?{x:0,y:0}:input,second);debt-=1/60;}for(const e of session.drain()){if(e.type==='wipe'){
- openModal('挑戦終了','<p>パーティが全滅しました。宵鐘の町に帰還しました。</p><button id="wipeDone" class="primary">町に戻る</button>','wipe');
+ openModal('挑戦終了',`<p>${e.timedOut?'緊急討伐の制限時間に達しました。':'パーティが全滅しました。'}宵鐘の町に帰還しました。</p><button id="wipeDone" class="primary">町に戻る</button>`,'wipe');
  $('wipeDone').onclick=closeModal;
- }else if(e.type==='chat')addChat(e);else if(e.type==='notice'){addLog(e.text);if(e.audience!=='local-two')note(e.text);}else if(e.type==='sound')sound.cue(e.name);else if(e.type==='dialogue')storyDialogue(e);else if(e.type==='zone'){view.fx=[];view.particles=[];view.texts=[];view.shake=0;sound.start(musicTrack());$('combatLog').classList.toggle('hidden',session.world.zone===-1);save();}else if(e.type==='result'){save();showResult(e.results);}else if(e.type==='clear')save();else view.event(e);}saveClock+=dt;if(saveClock>=10){save();saveClock=0;}}if(session.online){if(modalKind==='recruitment')refreshBoard(session.world);const p=session.world.p;const signature=JSON.stringify([p.job,p.pt,p.gold,p.owned,p.gear,p.talents,p.relics,p.forge,p.masteries,p.learnedSpells,p.lv,session.world.zone,session.world.progress[1].clear]);if(session.menuSignature!==signature){session.menuSignature=signature;if(modalKind==='stats')stats();if(modalKind==='tree')skillTree();if(modalKind==='spells')spellShop();if(modalKind==='gear')gear(1,gearTab);}}if(boundJob!==skillSignature(session.world.p))bindSkills();view.draw(session.online?session.display(dt):session.world,paused&&!session.online?0:dt);hudClock+=dt;if(hudClock>.1){updateHUD();hudClock=0;}}requestAnimationFrame(frame);}
+ }else if(e.type==='chat')addChat(e);else if(e.type==='notice'){addLog(e.text);if(e.audience!=='local-two')note(e.text);}else if(e.type==='sound')sound.cue(e.name);else if(e.type==='dialogue')storyDialogue(e);else if(e.type==='zone'){view.fx=[];view.particles=[];view.texts=[];view.shake=0;sound.start(musicTrack());$('combatLog').classList.toggle('hidden',session.world.zone===-1);save();}else if(e.type==='result'){save();showResult(e.results);}else if(e.type==='clear')save();else view.event(e);}saveClock+=dt;if(saveClock>=10){save();saveClock=0;}}if(session.online){if(modalKind==='recruitment')refreshBoard(session.world);const p=session.world.p;const signature=JSON.stringify([p.job,p.pt,p.gold,p.owned,p.gear,p.talents,p.relics,p.forge,p.runes,p.masteries,p.learnedSpells,p.lv,session.world.zone,session.world.progress.map(completed)]);if(session.menuSignature!==signature){session.menuSignature=signature;if(modalKind==='stats')stats();if(modalKind==='tree')skillTree();if(modalKind==='spells')spellShop();if(modalKind==='gear')gear(1,gearTab);}}if(boundJob!==skillSignature(session.world.p))bindSkills();view.draw(session.online?session.display(dt):session.world,paused&&!session.online?0:dt);hudClock+=dt;if(hudClock>.1){updateHUD();hudClock=0;}}requestAnimationFrame(frame);}
 view.load().then(()=>{assetReady=true;$('loading').textContent='準備完了';$('new').disabled=false;$('online').disabled=false;$('localParty').disabled=false;updateContinue();}).catch(e=>{$('loading').textContent='素材を読み込めません。HTTPサーバーから起動してください。';console.error(e);});$('new').disabled=true;$('online').disabled=true;$('localParty').disabled=true;updateContinue();requestAnimationFrame(frame);

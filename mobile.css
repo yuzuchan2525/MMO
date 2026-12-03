@@ -6,6 +6,22 @@
  position:absolute;right:157px;top:0;white-space:nowrap;min-height:30px;
  padding:5px 8px;border-color:#b5965c87;background:#121823ea;color:#ffedce;font-size:11px;
 }
+#recruit.event-open { position:relative;border-color:#e1ad73 }
+#recruit.event-open::after {
+ content:"";position:absolute;top:2px;right:2px;width:4px;height:4px;border-radius:50%;background:#ffd27e;
+}
+.emergency-board { margin-bottom:14px;padding:10px 12px;border:1px solid #b980587f;background:#221623d9 }
+.emergency-board h3 { margin:0;color:#ffd39c }
+.emergency-board .board-area { margin-top:8px }
+.emergency-board .board-area>div { padding-top:12px }
+.board-area p { margin:4px 0 8px }
+.endgame-map { display:flex;flex-wrap:wrap;gap:5px;margin-top:8px }
+.endgame-map button { padding:5px 8px;font-size:12px }
+.endgame-map button[aria-pressed="true"] { border-color:#e0b982;color:#ffe3b0 }
+.rune-supplies { display:flex;flex-wrap:wrap;gap:6px 16px;color:#eed8ab }
+.rune-slot { margin:14px 0 }
+.rune-slot>h3 { margin:0 0 7px;color:#ecd6a3 }
+.rune-slot>h3 small { margin-left:6px;font:11px system-ui;color:#c3b2a2 }
 #downHud {
  position:absolute;top:47%;left:50%;transform:translate(-50%,-50%);max-width:80vw;
  width:max-content;padding:10px 14px;background:#251621ed;border:1px solid #d2a29d;

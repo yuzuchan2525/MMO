@@ -1,11 +1,11 @@
 import {randomBytes,randomUUID} from 'node:crypto';
 import {World,dist,downed} from './js/engine.mjs';
-import {ZONES,TOWN,START,RECALL,canEnterZone,completed,isStartingJob} from './js/data.mjs';
+import {ZONES,TOWN,START,RECALL,canEnterZone,completed,isStartingJob,emergencyAt,EMERGENCY_LIMIT} from './js/data.mjs';
 import {canEnterTrial} from './js/progression.mjs';
 import {masteryTier} from './js/mastery.mjs';
 
 const POPULATION=24, PARTY_SIZE=4, IDLE=90_000;
-const commands=new Set(['attack','dash','skill','potion','interact','stat','buy','equip','forge','mastery','job','learn','talent','promote']);
+const commands=new Set(['attack','dash','skill','potion','interact','stat','buy','equip','forge','mastery','job','learn','talent','promote','rune-upgrade','rune-equip']);
 const blankInput={x:0,y:0};
 const clean=(value,limit)=>typeof value==='string'?value.replace(/[\x00-\x1f\x7f-\x9f\u202a-\u202e\u2066-\u2069]/g,'').trim().slice(0,limit):'';
 const axis=n=>Number.isFinite(n)?Math.max(-1,Math.min(1,n)):0;
@@ -17,9 +17,9 @@ const packet=(status,body)=>({status,body});
 const failure=(status,error)=>packet(status,{error});
 const createWorld=()=>new World('旅人','warrior',randomBytes(4).readUInt32LE());
 
-export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>false,onClear=()=>{}}={}){
+export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>false,onClear=()=>{},clock=Date.now}={}){
  const town=makeWorld(),clients=new Map(),parties=new Map(),instances=new Set(),events=[];
- let sequence=0;
+ let sequence=0,eventWindow=emergencyAt(clock());
  town.players=new Map();
  const tell=(client,text)=>record(client,{type:'notice',text});
  function record(client,event){
@@ -46,9 +46,11 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
    allies:[...world.players.values()].filter(p=>p!==client.player).map(actorView),
    realm:{
     population:clients.size,townPopulation:town.players.size,location:world===town?'town':'dungeon',
+    emergency:eventWindow,raidSeconds:world.emergencyEndsAt===undefined?null:Math.max(0,Math.ceil(world.emergencyEndsAt-world.time)),
     party:party?{id:party.id,leader:party.leader===client.token,zone:party.zone,trial:party.trial,
      members:[...party.members].map(token=>actorView(clients.get(token).player))}:null,
-    listings:[...parties.values()].filter(group=>!group.instance&&group.members.size<PARTY_SIZE).map(group=>({
+    listings:[...parties.values()].filter(group=>!group.instance&&group.members.size<PARTY_SIZE&&
+     (!ZONES[group.zone].cores||eventWindow.open&&eventWindow.zone===group.zone)).map(group=>({
      id:group.id,zone:group.zone,trial:group.trial,count:group.members.size,leader:clients.get(group.leader).player.name
     }))
    },
@@ -99,21 +101,35 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
   store(client);dropParty(client);detach(client);clients.delete(client.token);
  }
  function eligible(client,zone,trial=false){
-  return canEnterZone(client,zone)&&(!trial||canEnterTrial(client,zone));
+  return canEnterZone(client,zone)&&(!trial||canEnterTrial(client,zone))&&
+   (!ZONES[zone].cores||eventWindow.open&&eventWindow.zone===zone);
+ }
+ function updateEmergency(){
+  const next=emergencyAt(clock());
+  if(next.open&&next.cycle!==eventWindow.cycle){
+   for(const client of clients.values())tell(client,'緊急クエスト発生 · '+ZONES[next.zone].boss);
+  }
+  eventWindow=next;
  }
  const activeProfile=profile=>[...clients.values()].some(client=>client.profile===profile);
  function start(client,group){
   if(group.leader!==client.token)return failure(403,'出発はパーティリーダーが行います');
   const members=[...group.members].map(token=>clients.get(token));
   if(group.instance||members.some(member=>member.world!==town))return failure(409,'全員が町に戻るまで出発できません');
+  if(ZONES[group.zone].cores&&(!eventWindow.open||eventWindow.zone!==group.zone))return failure(409,'緊急クエストの受付は終了しました');
   if(members.some(member=>!eligible(member,group.zone,group.trial)))return failure(409,'全員が指定した難易度を解放する必要があります');
   const world=makeWorld();world.players=new Map();world.freshRuns=true;
+  if(ZONES[group.zone].cores){
+   world.emergencyCycle=eventWindow.cycle;
+   world.emergencyEndsAt=world.time+EMERGENCY_LIMIT;
+  }
   group.instance=world;instances.add(world);world.group=group;
   for(const member of members)move(member,world,START);
   world.p=client.player;world.travel(group.zone,group.trial);flush(world);
   return packet(200,{ok:true});
  }
  function social(client,body){
+  updateEmergency();
   const group=parties.get(client.party);
   if(body.op==='chat'){
    const text=clean(body.text,120),now=Date.now();
@@ -158,6 +174,7 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
   return failure(400,'操作を確認してください');
  }
  function tick(){
+  updateEmergency();
   const now=Date.now();
   for(const client of [...clients.values()])if(now-client.last>IDLE)disconnect(client);
   for(const world of [town,...instances]){
@@ -167,6 +184,9 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
     continue;
    }
    world.time+=1/30;
+   if(world.emergencyEndsAt!==undefined&&world.time>=world.emergencyEndsAt&&!world.wiped){
+    world.wiped=true;world.timedOut=true;
+   }
    if(world!==town)world.wipeIfEmpty();
    world.p=clients.get(current[0]).player;
    for(const token of current){
@@ -195,7 +215,7 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
     const zone=world.zone;
     for(const token of [...world.players.keys()]){
      const client=clients.get(token);
-     if(world.wiped)record(client,{type:'wipe',zone});
+     if(world.wiped)record(client,{type:'wipe',zone,timedOut:world.timedOut===true});
      else client.progress[zone]=structuredClone(world.progress[zone]);
      store(client);move(client,town,townArrival());
     }
