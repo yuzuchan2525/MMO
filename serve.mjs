@@ -174,7 +174,7 @@ export function createGameServer({saveFile,store,WebSocketServer}={}){
    const file=resolve(root,'.'+(path==='/'?'/index.html':decodeURIComponent(path)));
    const extension=extname(file);
    const publicPath=relative(root,file).split(sep).join('/');
-   if(!file.startsWith(root+sep)||!playableTypes.has(extension)||!/^(?:index\.html$|[^/]+\.css$|(?:js|assets)\/)/.test(publicPath))return json(res,404,{error:'見つかりません'});
+   if(!file.startsWith(root+sep)||!playableTypes.has(extension)||!/^(?:index\.html$|game-manifest\.json$|[^/]+\.css$|(?:js|assets)\/)/.test(publicPath))return json(res,404,{error:'見つかりません'});
    const info=await stat(file);
    if(!info.isFile())return json(res,404,{error:'見つかりません'});
    const etag=`W/"${info.size.toString(16)}-${Math.trunc(info.mtimeMs).toString(16)}"`;
