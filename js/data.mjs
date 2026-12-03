@@ -1,4 +1,4 @@
-export const VERSION='0.08.2';
+export const VERSION='0.08.3';
 export const TILE=48, COLS=46, ROWS=36, WIDTH=TILE*COLS, HEIGHT=TILE*ROWS;
 export const PROMOTION_LEVEL=50;
 export const xpGoal=level=>level<=10?level*35:350+(level-10)*12;

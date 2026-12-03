@@ -19,7 +19,7 @@ const axis=n=>Number.isFinite(n)?Math.max(-1,Math.min(1,n)):0;
 const json=(res,status,body)=>{
  const payload=JSON.stringify(body);
  const headers={'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','Vary':'Accept-Encoding'};
- if(payload.length>1024&&/gzip(?!s*;s*q=0(?:.0+)?(?:,|$))/i.test(res.req.headers['accept-encoding']||'')){
+ if(payload.length>1024&&/(?:^|,)\s*gzip\s*(?:,|$)/i.test(res.req.headers['accept-encoding']||'')){
   return res.writeHead(status,{...headers,'Content-Encoding':'gzip'}).end(gzipSync(payload,{level:1}));
  }
  return res.writeHead(status,headers).end(payload);
@@ -48,16 +48,16 @@ function snapshot(room,player,from){
  };
 }
 
-export function createGameServer({saveFile}={}){
+export function createGameServer({saveFile,store}={}){
  const rooms=new Map(),clients=new Map();
- const profiles=new Map();
+ const profiles=store?.profiles??new Map();
  if(saveFile){
   try{
    for(const [key,save] of JSON.parse(readFileSync(saveFile,'utf8')))profiles.set(key,save);
   }catch(error){if(error.code!=='ENOENT')throw error;}
  }
  const legacyProfileInUse=profile=>[...clients.values()].some(client=>client.profile===profile);
- const realm=createRealm(profiles,{profileInUse:legacyProfileInUse});
+ const realm=createRealm(profiles,{profileInUse:legacyProfileInUse,onClear:()=>{if(store)checkpoint();}});
  function remember(client){
   const {world}=client.room;
   const next=world.as(client.player,()=>world.save());
@@ -79,6 +79,7 @@ export function createGameServer({saveFile}={}){
  function checkpoint(){
   realm.flush();
   for(const client of clients.values())remember(client);
+  if(store)return store.flush().catch(()=>console.error('Database character checkpoint failed'));
   if(saveFile){
    try{writeFileSync(saveFile+'.tmp',JSON.stringify([...profiles]),{mode:0o600});renameSync(saveFile+'.tmp',saveFile);}
    catch(error){console.error('Character checkpoint failed:',error.message);}
@@ -112,9 +113,17 @@ export function createGameServer({saveFile}={}){
  const server=createServer(async(req,res)=>{
   try{
    const path=new URL(req.url,'http://localhost').pathname;
-   if(path==='/api/realm/status'&&req.method==='GET')return json(res,200,{online:true});
+   if(path==='/api/realm/status'&&req.method==='GET')return json(res,200,{online:true,persistent:Boolean(store)});
    if(req.method==='POST'&&/^\/api\/realm\/(join|tick|social|leave)$/.test(path)){
-    const {status,body}=realm.route(path.split('/').at(-1),await parse(req)??{});
+    const operation=path.split('/').at(-1);
+    const {status,body}=realm.route(operation,await parse(req)??{});
+    if(store&&status===200&&(operation==='join'||operation==='leave')){
+     try{await store.flush();}
+     catch{
+      if(operation==='join')realm.route('leave',{token:body.token});
+      return json(res,503,{error:'セーブに接続できません。少し待ってからもう一度お試しください。'});
+     }
+    }
     return json(res,status,body);
    }
    if(path==='/api/party/join'&&req.method==='POST'){
@@ -184,7 +193,26 @@ export function createGameServer({saveFile}={}){
 
 if(process.argv[1]&&resolve(process.argv[1])===fileURLToPath(import.meta.url)){
  const port=Number(process.env.PORT||8124),host=process.env.HOST||'127.0.0.1';
- const server=createGameServer({saveFile:resolve(process.env.ECLIPSE_SAVE_FILE||'.eclipse-characters.json')});
+ let store;
+ if(process.env.ECLIPSE_REQUIRE_DATABASE==='1'&&!process.env.DATABASE_URL){
+  console.error('Database storage is required but DATABASE_URL is missing.');
+  process.exit(1);
+ }
+ if(process.env.DATABASE_URL){
+  try{
+   const {openProfileStore}=await import('./profile-store.mjs');
+   store=await openProfileStore(process.env.DATABASE_URL,{importFile:process.env.ECLIPSE_IMPORT_SAVE_FILE});
+  }catch{
+   console.error('Could not open the character database. Check the database URL and access permissions.');
+   process.exit(1);
+  }
+ }
+ const server=createGameServer(store?{store}:{saveFile:resolve(process.env.ECLIPSE_SAVE_FILE||'.eclipse-characters.json')});
  server.listen(port,host,()=>console.log(`ECLIPSE: http://${host}:${port}`));
- for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close());
+ for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>server.close(async()=>{
+  if(!store)return;
+  try{await store.flush();}
+  catch{console.error('Final character checkpoint failed');process.exitCode=1;}
+  finally{await store.close();}
+ }));
 }

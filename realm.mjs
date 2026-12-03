@@ -17,7 +17,7 @@ const packet=(status,body)=>({status,body});
 const failure=(status,error)=>packet(status,{error});
 const createWorld=()=>new World('旅人','warrior',randomBytes(4).readUInt32LE());
 
-export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>false}={}){
+export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>false,onClear=()=>{}}={}){
  const town=makeWorld(),clients=new Map(),parties=new Map(),instances=new Set(),events=[];
  let sequence=0;
  town.players=new Map();
@@ -195,7 +195,7 @@ export function createRealm(profiles,{makeWorld=createWorld,profileInUse=()=>fal
      client.progress[zone]=structuredClone(world.progress[zone]);
      client.storyAccepted=true;store(client);move(client,town,townArrival());
     }
-    world.group.instance=null;instances.delete(world);
+    world.group.instance=null;instances.delete(world);onClear();
    }
   }
  }
