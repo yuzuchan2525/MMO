@@ -1,4 +1,4 @@
-export const VERSION='0.08.5';
+export const VERSION='0.08.6';
 export const TILE=48, COLS=46, ROWS=36, WIDTH=TILE*COLS, HEIGHT=TILE*ROWS;
 export const PROMOTION_LEVEL=50;
 export const TANK_LEVEL=10, REVIVE_SECONDS=60;
@@ -97,11 +97,11 @@ export const completed=stage=>Boolean(stage?.clear||stage?.completed);
 export const canEnterZone=(world,index)=>world.storyAccepted&&Number.isInteger(index)&&index>=0&&index<ZONES.length&&
  (index===0||completed(world.progress[index-1]));
 
-export function objective(world){
+export function objective(world,compact=false){
  const patrol=world.p.patrolKills;
  if(patrol!==null&&patrol!==undefined&&(world.zone===-1||world.zone===1)){
   if(patrol>=12)return '巡回完了 · 鐘守イリスに報告する';
-  return '巡回依頼 · 地下聖堂の魔物 '+patrol+'/12';
+  return compact?`巡回討伐 ${patrol}/12`:'巡回依頼 · 地下聖堂の魔物 '+patrol+'/12';
  }
  if(world.zone===-1){
   if(completed(world.progress[3]))return world.p.epilogueReward?'物語「星蝕の巡礼」完結':'鐘守イリスに星盤の真相を報告する';
@@ -114,9 +114,9 @@ export function objective(world){
  const zone=ZONES[world.zone],progress=world.progress[world.zone];
  if(progress.clear)return world.zone===0||world.zone===2?'東の門から'+ZONES[world.zone+1].name+'へ':'町へ戻り鐘守イリスに報告する';
  const remaining=zone.seals.filter(seal=>!progress.seals.includes(seal.id));
- if(progress.kills>=zone.quota&&!remaining.length)return zone.boss+'を倒す';
+ if(progress.kills>=zone.quota&&!remaining.length)return compact?'ボス討伐':zone.boss+'を倒す';
  const tasks=[];
  if(progress.kills<zone.quota)tasks.push(`討伐 ${progress.kills}/${zone.quota}`);
- if(remaining.length)tasks.push(remaining.map(seal=>seal.name).join('・')+'を調べる');
+ if(remaining.length)tasks.push(compact?`仕掛け ${zone.seals.length-remaining.length}/${zone.seals.length}`:remaining.map(seal=>seal.name).join('・')+'を調べる');
  return tasks.join('　/　');
 }

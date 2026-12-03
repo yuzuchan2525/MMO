@@ -3,7 +3,7 @@
  --parchment: #f0d9aa;
  --hud-surface: linear-gradient(145deg,#20242aef,#10151eef 58%,#080c13de);
 }
-[hidden], #recruit, #realmChat { display:none }
+[hidden], #recruit, #chatDock { display:none }
 #panelBody [hidden] { display:none!important }
 .account-settings {
  margin:14px 0;padding:10px 12px;border:1px solid #b5965c67;background:#121823;
@@ -11,7 +11,8 @@
 .account-settings h3 { margin:0;color:var(--parchment);font-size:15px }
 #accountCodeValue { display:block;width:100%;margin-top:8px;box-sizing:border-box }
 .online-world #recruit { display:inline-block }
-.online-world #realmChat { display:grid }
+.online-world #chatDock { display:block }
+.online-world #realmChat:not([hidden]) { display:grid }
 #hud {
  background:linear-gradient(90deg,#141721ef 30%,#10141de2 90%,#10141d30);
  border:0;border-radius:0;padding:4px 19px 4px 4px;
@@ -63,8 +64,10 @@
  background:#d7b782;transform:rotate(45deg);box-shadow:0 0 0 1px #292218;
 }
 #zone #quest { border-left-color:#c5a367;color:#f4e6c8 }
+#right #zone { position:relative;inset:auto;transform:none;box-sizing:border-box;margin-top:7px }
+#questSummary { display:none }
 .menus { max-width:none }
-.menus button,#realmChat button,#realmChat select {
+.menus button,#chatToggle,#realmChat button,#realmChat select {
  border:1px solid #ac8e556f;border-radius:1px;background:linear-gradient(#2b303a,#121822);
  color:#f1dfbd;box-shadow:inset 0 1px #dbb86a22;
 }
@@ -89,9 +92,14 @@
  border-color:#c9b180;box-shadow:0 0 0 2px #272019,inset 0 0 0 2px #131721,0 3px 12px #000d;
 }
 #actions .action:active { box-shadow:0 0 0 2px #e4c380,0 0 17px #d7a34980 }
+#chatDock { position:absolute;left:23px;bottom:45px;z-index:2 }
+#chatToggle { position:relative;min-height:36px;padding:5px 10px;font-size:12px }
+#chatToggle.has-unread::after {
+ content:"";position:absolute;top:4px;right:4px;width:5px;height:5px;border-radius:50%;background:#f3c270;
+}
 #realmChat {
- position:absolute;left:23px;bottom:45px;width:min(350px,34vw);padding:6px;gap:4px;
- pointer-events:auto;
+ position:absolute;left:0;bottom:calc(100% + 6px);box-sizing:border-box;
+ width:min(350px,calc(100vw - 52px));padding:6px;gap:4px;pointer-events:auto;
 }
 .online-world #combatLog { display:none }
 #chatLines {
@@ -128,12 +136,10 @@
  #mapButton { padding:10px }
  .menus { max-width:176px }
  .online-world .menus { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:146px }
- .online-world #zone { top:133px }
  #partyRoster { top:77px }
  #bossHud { top:192px;height:75px;width:min(92vw,450px);padding-right:9vw }
  .boss-emblem,.boss-emblem[data-zone] { width:56px }
- #realmChat { left:8px;bottom:153px;width:min(160px,42vw) }
- #realmChat:focus-within { width:min(310px,calc(100vw - 28px));z-index:2 }
+ #chatDock { left:12px;bottom:153px }
  #chatLines { font-size:10px;max-height:4em }
  #chatText { font-size:16px;padding:2px }
  #realmChat select,#realmChat button { font-size:10px;padding:2px }
@@ -145,5 +151,5 @@
  #hud .portrait { width:56px;height:56px }
  #partyRoster { top:74px }
  #bossHud { top:0;height:80px;width:39vw;padding-right:4.5vw }
- #realmChat { bottom:115px }
+ #chatDock { bottom:125px }
 }

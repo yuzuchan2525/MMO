@@ -12,14 +12,24 @@
  color:#ffe0dd;text-align:center;font-size:15px;z-index:2;
 }
 .locked-skill .icon { filter:grayscale(.8);opacity:.65 }
+@media (pointer:coarse), (max-width:800px), (orientation:landscape) and (max-height:520px) and (max-width:1100px) {
+ #right #zone { width:146px;padding:5px 6px }
+ #zone strong,#questSummary { display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap }
+ #zone strong { font-size:12px;line-height:1.25 }
+ #questDetail,#zone #partyInfo:not(.connection-status) { display:none }
+ #zone #quest { box-sizing:border-box;width:100%;margin-top:2px;padding:3px 4px;font-size:11px;line-height:1.25 }
+ #notice {
+  top:auto;bottom:calc(177px + env(safe-area-inset-bottom));z-index:1;
+  width:max-content;min-width:0;max-width:70vw;font:12px/1.35 system-ui;letter-spacing:normal;
+ }
+ #notice:not(:empty) { padding:3px 8px;border-radius:3px;background:#101622df }
+}
 @media (pointer:coarse), (max-width:800px) {
  html, body { overscroll-behavior:none }
  body, #game { height:100dvh }
  #hud { left:max(8px,env(safe-area-inset-left));top:calc(7px + env(safe-area-inset-top)) }
  #right { right:max(8px,env(safe-area-inset-right));top:calc(7px + env(safe-area-inset-top)) }
  #fullscreen { right:78px;min-height:38px }
- #zone { top:calc(110px + env(safe-area-inset-top));right:max(8px,env(safe-area-inset-right)) }
- .online-world #zone { top:calc(145px + env(safe-area-inset-top)) }
  #partyRoster { top:calc(77px + env(safe-area-inset-top));left:max(8px,env(safe-area-inset-left)) }
  #bossHud { top:calc(218px + env(safe-area-inset-top)) }
  #hud .hstats .bar.xp { bottom:calc(6px + env(safe-area-inset-bottom)) }
@@ -42,10 +52,9 @@
  #actions .action small { font-size:8px }
  #interactionHint { bottom:calc(210px + env(safe-area-inset-bottom));max-width:88vw }
  #combatLog { bottom:calc(155px + env(safe-area-inset-bottom)) }
- #game.online-world #realmChat {
-  bottom:calc(151px + env(safe-area-inset-bottom));left:max(8px,env(safe-area-inset-left));
- }
- #game.online-world #realmChat:focus-within { width:min(310px,calc(100vw - 28px)) }
+ #chatDock { bottom:calc(27px + clamp(90px,26vw,120px) + env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left)) }
+ #realmChat { width:min(310px,calc(100vw - max(12px,env(safe-area-inset-left)) - max(12px,env(safe-area-inset-right)))) }
+ #chatLines { max-height:min(6em,24dvh) }
  .menus button { min-height:26px;padding:4px 5px }
  .screen:not(#game) { max-height:100dvh }
  .panel,.create-card {
@@ -58,19 +67,23 @@
 @media (max-width:600px) and (orientation:portrait) {
  #mapButton { width:56px;height:56px;padding:8px }
  #fullscreen { right:63px }
- .online-world #zone { top:calc(140px + env(safe-area-inset-top)) }
- #zone { width:138px }
  #bossHud { top:calc(208px + env(safe-area-inset-top));height:62px }
  #combatLog { display:none }
 }
-@media (orientation:landscape) and (max-height:520px) and (max-width:1000px) {
+@media (orientation:landscape) and (max-height:520px) and (max-width:1100px) {
  #hud .portrait { width:46px;height:46px }
  #partyRoster { top:calc(62px + env(safe-area-inset-top));width:144px }
  #mapButton { width:65px;height:65px;padding:8px }
- #game #zone { top:calc(82px + env(safe-area-inset-top));right:calc(173px + env(safe-area-inset-right)) }
+ #right .menus { display:flex;width:auto;max-width:none;flex-wrap:nowrap;gap:3px }
+ #right .menus button { min-height:26px;padding:3px 5px;font-size:11px }
  #bossHud { top:calc(2px + env(safe-area-inset-top));width:min(42vw,390px);height:72px }
  #actions { grid-template-columns:repeat(3,46px) }
  #stick { width:93px;height:93px }
  #interactionHint { bottom:calc(88px + env(safe-area-inset-bottom));max-width:52vw }
- #game.online-world #realmChat { bottom:calc(127px + env(safe-area-inset-bottom)) }
+ #chatDock { bottom:calc(121px + env(safe-area-inset-bottom));left:max(12px,env(safe-area-inset-left)) }
+ #notice { bottom:calc(21px + env(safe-area-inset-bottom));max-width:min(52vw,calc(100vw - 330px)) }
+}
+@media (orientation:landscape) and (max-height:360px) and (max-width:1100px) {
+ #mapButton { width:50px;height:50px;padding:6px }
+ #right #zone { margin-top:5px;padding-block:4px }
 }

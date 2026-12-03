@@ -24,7 +24,7 @@ for(const [id,j] of Object.entries(JOBS).filter(([id])=>isStartingJob(id))){cons
 let boundJob,rosterKey,gamepadButtons=[];
 const skillSignature=player=>player.job+':'+mastery(player).nodes.join(',')+':'+(player.learnedSpells||[]).join(',');
 function bindSkills(){const p=session.world.p;boundJob=skillSignature(p);$('portrait').innerHTML=hero(JOBS[p.job].row,p.job==='blind'?'portrait-art blind-art':'portrait-art');$('skills').innerHTML='';skillsFor(p).forEach((id,i)=>{const s=SKILLS[id],b=document.createElement('button');b.className=i===4?'action ultimate-action'+(hasMastery(p,'legend')?' legend':hasMastery(p,'ascended')?' ascended':''):'action';b.classList.toggle('locked-skill',!spellLearned(p,id));b.setAttribute('aria-label',s.name);b.title=`${s.name} / MP ${s.cost} / CT ${s.cd}秒`;b.innerHTML=icon(s.icon)+`<small>${i+1} ${s.name}</small><span class="cool hidden"></span>`;bindAction(b,()=>command('skill',i));$('skills').append(b);});}
-function beginSession(next){if(!assetReady)return;session=next;next.world.freshRuns=true;gamepadButtons=[];rosterKey=null;$('logLines').replaceChildren();$('chatLines').replaceChildren();$('chatText').value='';$('game').classList.toggle('online-world',Boolean(next.online));$('combatLog').classList.add('hidden');$('game').classList.toggle('local-party',Boolean(next.guest));view.resize();view.fx=[];view.particles=[];view.texts=[];view.shake=0;paused=false;debt=0;show('game');bindSkills();sound.start(musicTrack());note(objective(session.world));updateHUD();save();}
+function beginSession(next){if(!assetReady)return;session=next;next.world.freshRuns=true;gamepadButtons=[];rosterKey=null;$('logLines').replaceChildren();$('chatLines').replaceChildren();$('chatText').value='';clearChatUnread();setChatOpen(false);$('game').classList.toggle('online-world',Boolean(next.online));$('combatLog').classList.add('hidden');$('game').classList.toggle('local-party',Boolean(next.guest));view.resize();view.fx=[];view.particles=[];view.texts=[];view.shake=0;paused=false;debt=0;show('game');bindSkills();sound.start(musicTrack());note(objective(session.world));updateHUD();save();}
 function musicTrack(){return screen==='game'&&session?.world.zone>=0?'battle':'home';}
 function begin(world){beginSession(new LocalSession(world));}
 $('new').onclick=()=>{sound.start('home');if(read(SAVE)){openModal('新しい冒険', '<p>現在の冒険は新しいキャラクターで開始すると上書きされます。必要なら先に設定からセーブを書き出してください。</p><button id="confirmNew" class="primary">キャラクターを作成する</button>');$('confirmNew').onclick=()=>{closeModal();show('create');};}else show('create');};
@@ -208,6 +208,21 @@ function refreshBoard(world){
  });
 }
 $('recruit').onclick=recruitment;
+function clearChatUnread(){
+ const toggle=$('chatToggle');
+ toggle.classList.remove('has-unread');
+ toggle.removeAttribute('aria-label');
+}
+function setChatOpen(open){
+ $('realmChat').hidden=!open;
+ $('chatToggle').setAttribute('aria-expanded',String(open));
+ if(open){
+  clearChatUnread();
+  const list=$('chatLines');
+  list.scrollTop=list.scrollHeight;
+ }
+}
+$('chatToggle').onclick=()=>setChatOpen($('realmChat').hidden);
 function addChat(event){
  const row=document.createElement('li');
  row.className=event.scope;
@@ -216,7 +231,10 @@ function addChat(event){
  row.append(label,document.createTextNode(event.name+'：'+event.text));
  const list=$('chatLines');list.append(row);
  while(list.children.length>40)list.firstChild.remove();
- list.scrollTop=list.scrollHeight;
+ if($('realmChat').hidden){
+  $('chatToggle').classList.add('has-unread');
+  $('chatToggle').setAttribute('aria-label','チャット（未読あり）');
+ }else list.scrollTop=list.scrollHeight;
 }
 $('realmChat').onsubmit=async event=>{
  event.preventDefault();
@@ -228,7 +246,12 @@ $('realmChat').onsubmit=async event=>{
  finally{input.readOnly=false;}
 };
 $('chatText').onfocus=resetInput;
-$('chatText').onkeydown=event=>{if(event.key==='Escape')$('chatText').blur();};
+$('realmChat').onkeydown=event=>{
+ if(event.key!=='Escape')return;
+ event.stopPropagation();
+ setChatOpen(false);
+ $('chatToggle').focus();
+};
 function actorFor(seat){return seat===2?session.guest:session.world.p;}
 function partyTabs(seat){
  return session.guest?`<div class="player-tabs"><button data-seat="1" aria-pressed="${seat===1}">1P</button><button data-seat="2" aria-pressed="${seat===2}">2P</button></div>`:'';
@@ -493,8 +516,12 @@ function updateHUD(){if(!session)return;const w=session.world,p=w.p;updateIntera
  $('downHud').textContent=downed(p)?'戦闘不能 · 入口での復活まで '+remaining+'秒':'';
  const coreControls=['attack','dash','potion','interact'];
  for(const id of coreControls)$(id).disabled=downed(p);
- if(w.realm){const scope=$('chatScope'),input=$('chatText');scope.options[0].disabled=w.zone!==-1;scope.options[1].disabled=!w.realm.party;if(scope.selectedOptions[0]?.disabled)scope.value=w.zone===-1?'town':'party';input.disabled=w.zone!==-1&&!w.realm.party;} $('game').classList.toggle('in-town',w.zone===-1);$('playerName').title=$('playerName').textContent=`${p.name} · Lv.${p.lv} ${JOBS[p.job].name}`;for(const [key,current,max] of [['hp',p.hp,p.maxhp],['mp',p.mp,p.maxmp],['xp',p.xp,xpGoal(p.lv)]]){$(key+'bar').style.width=Math.max(0,Math.min(100,current/max*100))+'%';$(key+'text').textContent=key.toUpperCase()+' '+Math.ceil(current)+' / '+max;}$('zoneName').textContent=w.zone===-1?TOWN.name:ZONES[w.zone].name+(w.trial?' · 深蝕の試練':'');$('game').classList.toggle('trial-run',Boolean(w.trial));$('partyInfo').textContent=session.online?(session.status||`町 ${w.realm.townPopulation}人 · ワールド ${w.realm.population}人`):'';$('quest').textContent=objective(w);const boss=w.enemies.find(e=>e.boss&&e.hp>0);$('bossHud').classList.toggle('hidden',!boss);if(boss){$('bossName').textContent=ZONES[w.zone].boss;$('bossEmblem').dataset.zone=w.zone;$('bossPhase').textContent=boss.duelAt!==undefined?'再戦':boss.phase===2?'第二形態':'第一形態';$('bossbar').style.width=boss.hp/boss.max*100+'%';$('bosstext').textContent=Math.ceil(boss.hp).toLocaleString('ja-JP')+' / '+boss.max.toLocaleString('ja-JP');}$('potionCount').textContent=`回復薬 ${p.potions} · R`;$('dashCool').textContent=p.dash>0?p.dash.toFixed(1):'';$('dashCool').classList.toggle('hidden',p.dash<=0);[...$('skills').children].forEach((b,i)=>{const id=skillsFor(p)[i],s=SKILLS[id],cd=p.cool[id]||0,c=b.querySelector('.cool');b.disabled=downed(p);const locked=!spellLearned(p,id);c.textContent=locked?'未習得':cd>0?cd.toFixed(1):'MP不足';c.classList.toggle('hidden',!locked&&cd<=0&&p.mp>=s.cost);});$('castbar').classList.toggle('hidden',!p.cast);if(p.cast){$('castLabel').textContent=SKILLS[p.cast.id].name+(p.job==='mage'||p.job==='healer'?' · 詠唱':' · 構え');$('castFill').style.width=(1-p.cast.left/SKILLS[p.cast.id].cast)*100+'%';}}
-window.addEventListener('keydown',e=>{if(['INPUT','TEXTAREA'].includes(document.activeElement?.tagName))return;if(e.code==='Escape'){if(!$('modal').classList.contains('hidden'))closeModal();else if(screen==='game')settings();return;}if(screen!=='game'||paused)return;if(!e.repeat&&session.online&&e.code==='Enter'){e.preventDefault();$('chatText').focus();return;}if(!e.repeat&&e.code==='KeyM'){travelMap();return;}if(!e.repeat&&e.code==='KeyJ'){journal();return;}if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;
+ if(w.realm){const scope=$('chatScope'),input=$('chatText');scope.options[0].disabled=w.zone!==-1;scope.options[1].disabled=!w.realm.party;if(scope.selectedOptions[0]?.disabled)scope.value=w.zone===-1?'town':'party';input.disabled=w.zone!==-1&&!w.realm.party;} $('game').classList.toggle('in-town',w.zone===-1);$('playerName').title=$('playerName').textContent=`${p.name} · Lv.${p.lv} ${JOBS[p.job].name}`;for(const [key,current,max] of [['hp',p.hp,p.maxhp],['mp',p.mp,p.maxmp],['xp',p.xp,xpGoal(p.lv)]]){$(key+'bar').style.width=Math.max(0,Math.min(100,current/max*100))+'%';$(key+'text').textContent=key.toUpperCase()+' '+Math.ceil(current)+' / '+max;}$('zoneName').textContent=w.zone===-1?TOWN.name:ZONES[w.zone].name+(w.trial?' · 深蝕の試練':'');$('game').classList.toggle('trial-run',Boolean(w.trial));$('partyInfo').textContent=session.online?(session.status||`町 ${w.realm.townPopulation}人 · ワールド ${w.realm.population}人`):'';
+ $('partyInfo').classList.toggle('connection-status',Boolean(session.status));
+ $('questDetail').textContent=objective(w);
+ $('questSummary').textContent=objective(w,true);
+ const boss=w.enemies.find(e=>e.boss&&e.hp>0);$('bossHud').classList.toggle('hidden',!boss);if(boss){$('bossName').textContent=ZONES[w.zone].boss;$('bossEmblem').dataset.zone=w.zone;$('bossPhase').textContent=boss.duelAt!==undefined?'再戦':boss.phase===2?'第二形態':'第一形態';$('bossbar').style.width=boss.hp/boss.max*100+'%';$('bosstext').textContent=Math.ceil(boss.hp).toLocaleString('ja-JP')+' / '+boss.max.toLocaleString('ja-JP');}$('potionCount').textContent=`回復薬 ${p.potions} · R`;$('dashCool').textContent=p.dash>0?p.dash.toFixed(1):'';$('dashCool').classList.toggle('hidden',p.dash<=0);[...$('skills').children].forEach((b,i)=>{const id=skillsFor(p)[i],s=SKILLS[id],cd=p.cool[id]||0,c=b.querySelector('.cool');b.disabled=downed(p);const locked=!spellLearned(p,id);c.textContent=locked?'未習得':cd>0?cd.toFixed(1):'MP不足';c.classList.toggle('hidden',!locked&&cd<=0&&p.mp>=s.cost);});$('castbar').classList.toggle('hidden',!p.cast);if(p.cast){$('castLabel').textContent=SKILLS[p.cast.id].name+(p.job==='mage'||p.job==='healer'?' · 詠唱':' · 構え');$('castFill').style.width=(1-p.cast.left/SKILLS[p.cast.id].cast)*100+'%';}}
+window.addEventListener('keydown',e=>{if(e.target===$('chatToggle')&&['Enter','Space'].includes(e.code))return;if(['INPUT','TEXTAREA','SELECT'].includes(document.activeElement?.tagName))return;if(e.code==='Escape'){if(!$('modal').classList.contains('hidden'))closeModal();else if(screen==='game')settings();return;}if(screen!=='game'||paused)return;if(!e.repeat&&session.online&&e.code==='Enter'){e.preventDefault();setChatOpen(true);$('chatText').focus();return;}if(!e.repeat&&e.code==='KeyM'){travelMap();return;}if(!e.repeat&&e.code==='KeyJ'){journal();return;}if(['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight'].includes(e.code))e.preventDefault();keys.add(e.code);if(e.repeat)return;
 if(session.guest){
  const secondary={Enter:['attack'],KeyU:['skill',0],KeyI:['skill',1],KeyO:['skill',2],KeyP:['skill',3],ShiftRight:['dash'],ControlRight:['interact'],Backspace:['potion']};
  if(secondary[e.code]){e.preventDefault();const [type,value]=secondary[e.code];command(type,value,2);return;}

@@ -27,7 +27,7 @@
 .menus {max-width:220px;justify-content:flex-end;flex-wrap:wrap;gap:4px}
 .menus button {padding:6px 9px;background:#101823e8;border-color:#a58e5c73}
 #zone {
- top:213px;left:auto;right:17px;transform:none;width:220px;text-align:left;padding:10px 12px;
+ width:220px;text-align:left;padding:10px 12px;
  background:linear-gradient(120deg,#171d26ef,#0d141cc9);border:1px solid #ad95634f;border-radius:8px;
 }
 #zone strong {font-size:16px;letter-spacing:.06em;white-space:normal}
@@ -111,7 +111,7 @@
  #mapButton {width:71px;height:71px;padding:4px}
  .menus {max-width:190px;gap:2px;margin-top:5px}
  .menus button {padding:3px 4px;font-size:9px}
- #zone {top:104px;right:8px;left:auto;width:146px;padding:5px}
+ #zone {width:146px;padding:5px}
  #zone strong {font-size:12px}
  #zone #quest {font-size:9px;line-height:1.4}
  #partyRoster {left:8px;top:77px;width:147px;padding:5px 6px}
@@ -132,7 +132,6 @@
 @media(max-height:500px) and (min-width:600px) {
  #bossHud {top:5px;width:35vw}
  #partyRoster {top:69px}
- #zone {top:104px}
  #combatLog {bottom:30px}
  #actions {bottom:18px}
  #hud .hstats .bar.xp {bottom:5px}
