@@ -1,5 +1,6 @@
 import {WIDTH,HEIGHT,TILE,COLS,ROWS,JOBS,START,GATE,TOWN,ZONES,RECALL,DUEL} from './data.mjs';
 import {masteryTier} from './mastery.mjs';
+import {BOSS_MECHANICS} from './boss-mechanics.mjs';
 const TAU=Math.PI*2;
 const sealArt=new Map([
  ['bell',3],['oath',4],['flame',5],
@@ -18,7 +19,7 @@ export class Renderer{
   this.fx.push({...e,life:e.duration||.65,max:e.duration||.65});
   if(!this.lite){
    if(e.kind==='ultimate')this.shake=Math.max(this.shake,e.ascended?13:6);
-   else if(['hurt','nova','level'].includes(e.kind))this.shake=Math.max(this.shake,e.kind==='nova'?10:5);
+   else if(['hurt','nova','level','mechanic'].includes(e.kind))this.shake=Math.max(this.shake,e.kind==='nova'?10:e.kind==='mechanic'?7:5);
   }
   const count=this.lite?5:e.ascended?116:e.kind==='nova'||e.kind==='ultimate'?65:24;
   for(let i=0;i<count;i++){
@@ -30,6 +31,60 @@ export class Renderer{
  }
  circle(x,y,r,color,width=1){const g=this.g;g.strokeStyle=color;g.lineWidth=width;g.beginPath();g.arc(x,y,Math.max(0,r),0,TAU);g.stroke();}
  light(x,y,r,color,alpha=.35){const g=this.g;g.save();g.globalCompositeOperation='screen';g.globalAlpha=alpha;const gr=g.createRadialGradient(x,y,0,x,y,r);gr.addColorStop(0,color);gr.addColorStop(1,'transparent');g.fillStyle=gr;g.fillRect(x-r,y-r,2*r,2*r);g.restore();}
+ mechanicZones(zones,color,progress,impact=false){
+  const g=this.g;
+  g.save();
+  g.fillStyle=color+(impact?'55':'45');
+  g.strokeStyle=color;
+  g.lineWidth=3;
+  for(const shape of zones){
+   const {x,y,r}=shape;
+   if(shape.kind==='collapse'){
+    g.save();
+    for(const safe of shape.safes){
+     g.beginPath();
+     g.rect(0,0,WIDTH,HEIGHT);
+     g.moveTo(safe.x+r,safe.y);
+     g.arc(safe.x,safe.y,r,0,TAU);
+     g.clip('evenodd');
+    }
+    g.fillRect(0,0,WIDTH,HEIGHT);
+    g.restore();
+    for(const safe of shape.safes){
+     this.circle(safe.x,safe.y,r,'#a6fff2',4);
+     this.circle(safe.x,safe.y,r*(.66+progress*.27),'#a6fff2',2);
+    }
+    g.strokeStyle=color;
+    continue;
+   }
+   if(shape.kind==='beam'){
+    g.lineCap='round';
+    g.lineWidth=r*2;
+    g.strokeStyle=g.fillStyle;
+    g.beginPath();g.moveTo(x,y);g.lineTo(shape.x2,shape.y2);g.stroke();
+    g.lineWidth=2;
+    g.strokeStyle=color;
+    const angle=Math.atan2(shape.y2-y,shape.x2-x),nx=-Math.sin(angle)*r,ny=Math.cos(angle)*r;
+    g.beginPath();
+    g.moveTo(x+nx,y+ny);g.lineTo(shape.x2+nx,shape.y2+ny);
+    g.arc(shape.x2,shape.y2,r,angle+Math.PI/2,angle-Math.PI/2,true);
+    g.lineTo(x-nx,y-ny);
+    g.arc(x,y,r,angle-Math.PI/2,angle+Math.PI/2,true);
+    g.stroke();
+    continue;
+   }
+   g.beginPath();
+   if(shape.kind==='sector'){
+    g.moveTo(x,y);g.arc(x,y,r,shape.angle-shape.arc,shape.angle+shape.arc);g.closePath();
+   }else{
+    g.arc(x,y,r,0,TAU);
+    if(shape.inner){g.moveTo(x+shape.inner,y);g.arc(x,y,shape.inner,0,TAU);}
+   }
+   g.fill('evenodd');g.stroke();
+   if(shape.kind==='circle'&&!impact)this.circle(x,y,r*(.25+progress*.65),color,2);
+  }
+  g.restore();
+ }
  sigil(x,y,r,color,t){const g=this.g;g.save();g.translate(x,y);g.scale(1,.6);g.rotate(t);this.circle(0,0,r,color,2);this.circle(0,0,r*.8,color);g.beginPath();for(let i=0;i<=6;i++){const a=i*TAU/6;g.lineTo(Math.cos(a*2)*r*.8,Math.sin(a*2)*r*.8);}g.stroke();for(let i=0;i<12;i++){g.save();g.rotate(i*TAU/12);g.fillStyle=color;g.fillRect(r*.88,-2,6,4);g.restore();}g.restore();}
  ultimate(f,progress){
   const g=this.g,r=f.r*Math.min(1,.18+progress*3.1),color=f.color;
@@ -201,6 +256,10 @@ export class Renderer{
   this.light(x,y-69,100,w.zone?'#d2a1ee':'#ffb76a',.36+Math.sin(t*7+i)*.045);
  }
  for(const f of w.fields){this.sigil(f.x,f.y,f.r,f.color,t);this.light(f.x,f.y,f.r,f.color,.3);}
+ for(const e of w.enemies)if(e.mechanic){
+  const wave=e.mechanic.waves[e.mechanic.index];
+  this.mechanicZones(wave.zones,BOSS_MECHANICS[w.zone].color,1-Math.min(1,e.mechanic.remaining/wave.delay));
+ }
  for(const e of w.enemies)if(e.tell>0){g.fillStyle='#e2453545';g.strokeStyle='#ff9676';g.lineWidth=3;g.beginPath();if(e.attackType==='charge'){g.save();g.lineWidth=70;g.strokeStyle='#d53a3644';g.moveTo(e.x,e.y);g.lineTo(e.tx,e.ty);g.stroke();g.lineWidth=2;g.strokeStyle='#ff9e7b';g.stroke();g.restore();}else if(e.attackType==='cross'){
   g.save();g.beginPath();g.arc(e.tx,e.ty,e.radius,0,TAU);g.clip();
   g.fillRect(e.tx-e.radius,e.ty-37,e.radius*2,74);g.strokeRect(e.tx-e.radius,e.ty-37,e.radius*2,74);
@@ -209,7 +268,7 @@ export class Renderer{
  for(const o of [...w.enemies,...(w.allies||[]),p].sort((a,b)=>a.y-b.y))if(o.x>this.cx-160&&o.x<this.cx+this.w/this.zoom+160&&o.y>this.cy-30&&o.y<this.cy+this.h/this.zoom+180)this.actor(o,o===p||Boolean(o.partyId),t,o!==p&&Boolean(o.partyId));
  for(const s of w.shots){this.light(s.x,s.y-35,45,s.color,.8);g.strokeStyle=s.color;g.lineWidth=7;g.beginPath();g.moveTo(s.x,s.y-35);g.lineTo(s.x-s.vx*.07,s.y-35-s.vy*.07);g.stroke();g.fillStyle='#fff3d5';g.beginPath();g.arc(s.x,s.y-35,5,0,TAU);g.fill();}
  for(const l of w.loot){g.globalAlpha=Math.min(1,l.life);g.fillStyle='#f7ce7b';g.save();g.translate(l.x,l.y-14);g.rotate(t);g.fillRect(-3,-3,6,6);g.restore();}g.globalAlpha=1;
- this.fx=this.fx.filter(f=>(f.life-=dt)>0);for(const f of this.fx){const q=1-f.life/f.max;g.save();g.globalCompositeOperation='screen';g.globalAlpha=Math.min(1,f.life/f.max*2);if(f.kind==='ultimate')this.ultimate(f,q);else if(f.kind==='cast'||f.kind==='level'||f.kind==='nova'){this.sigil(f.x,f.y,f.r*(.7+q*.3),f.color,t);if(f.kind==='nova'){this.light(f.x,f.y,f.r,f.color,.7);for(let i=0;i<5;i++){g.strokeStyle=f.color;g.lineWidth=3;g.beginPath();g.moveTo(f.x+(i-2)*50,f.y-250*(1-q));g.lineTo(f.x+(i-2)*38,f.y);g.stroke();}}}else if(f.kind==='slash'){g.translate(f.x,f.y-24);g.rotate(f.angle||0);g.scale(1,.7);g.strokeStyle=f.color;g.lineWidth=8*(1-q)+1;g.beginPath();g.arc(0,0,f.r*(.65+q*.35),-.9+q,1.5+q);g.stroke();}else if(f.kind==='beam'||f.kind==='dash'){g.strokeStyle=f.color;g.lineWidth=(f.kind==='beam'?18:8)*(1-q)+1;g.shadowColor=f.color;g.shadowBlur=18;g.beginPath();g.moveTo(f.x,f.y-30);g.lineTo(f.x2,f.y2-30);g.stroke();}else this.circle(f.x,f.y,f.r*q,f.color,4*(1-q)+1);g.restore();}
+ this.fx=this.fx.filter(f=>(f.life-=dt)>0);for(const f of this.fx){const q=1-f.life/f.max;g.save();g.globalCompositeOperation='screen';g.globalAlpha=Math.min(1,f.life/f.max*2);if(f.kind==='ultimate')this.ultimate(f,q);else if(f.kind==='mechanic')this.mechanicZones(f.zones,f.color,q,true);else if(f.kind==='cast'||f.kind==='level'||f.kind==='nova'){this.sigil(f.x,f.y,f.r*(.7+q*.3),f.color,t);if(f.kind==='nova'){this.light(f.x,f.y,f.r,f.color,.7);for(let i=0;i<5;i++){g.strokeStyle=f.color;g.lineWidth=3;g.beginPath();g.moveTo(f.x+(i-2)*50,f.y-250*(1-q));g.lineTo(f.x+(i-2)*38,f.y);g.stroke();}}}else if(f.kind==='slash'){g.translate(f.x,f.y-24);g.rotate(f.angle||0);g.scale(1,.7);g.strokeStyle=f.color;g.lineWidth=8*(1-q)+1;g.beginPath();g.arc(0,0,f.r*(.65+q*.35),-.9+q,1.5+q);g.stroke();}else if(f.kind==='beam'||f.kind==='dash'){g.strokeStyle=f.color;g.lineWidth=(f.kind==='beam'?18:8)*(1-q)+1;g.shadowColor=f.color;g.shadowBlur=18;g.beginPath();g.moveTo(f.x,f.y-30);g.lineTo(f.x2,f.y2-30);g.stroke();}else this.circle(f.x,f.y,f.r*q,f.color,4*(1-q)+1);g.restore();}
  this.particles=this.particles.filter(a=>(a.life-=dt)>0);g.save();g.globalCompositeOperation='screen';for(const a of this.particles){a.x+=a.vx*dt;a.y+=a.vy*dt;g.globalAlpha=a.life;g.fillStyle=a.color;g.beginPath();g.arc(a.x,a.y-20,2,0,TAU);g.fill();}g.restore();
  this.texts=this.texts.filter(a=>(a.life-=dt)>0);for(const a of this.texts){a.y-=25*dt;g.globalAlpha=Math.min(1,a.life*2);g.font='bold 20px Georgia';g.textAlign='center';g.strokeStyle='#11151b';g.lineWidth=3;g.strokeText(a.text,a.x,a.y);g.fillStyle=a.color;g.fillText(a.text,a.x,a.y);}g.globalAlpha=1;this.light(p.x,p.y-30,190,JOBS[p.job].color,.16);g.restore();
  const blind=!w.localParty&&w.zone!==-1&&p.job==='blind'&&!p.talents.sight&&p.focus<=0,cx=blind?(p.x-this.cx)*this.zoom:this.w/2,cy=blind?(p.y-this.cy)*this.zoom:this.h/2,r=blind?180:Math.max(this.w,this.h)*.7;const vignette=g.createRadialGradient(cx,cy,blind?45:100,cx,cy,r);vignette.addColorStop(0,'transparent');vignette.addColorStop(1,blind?'#03060a':'#03080bb8');g.fillStyle=vignette;g.fillRect(0,0,this.w,this.h);

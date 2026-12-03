@@ -1,7 +1,8 @@
-import {TILE,COLS,ROWS,WIDTH,HEIGHT,START,GATE,JOBS,SKILLS,ITEMS,ZONES,STORY_COUNT,PROMOTION_LEVEL,REVIVE_SECONDS,xpGoal,TOWN,RECALL,DUEL,isCaster,canEnterZone,completed} from './data.mjs';
+import {TILE,COLS,ROWS,WIDTH,HEIGHT,START,GATE,JOBS,SKILLS,ITEMS,ZONES,STORY_COUNT,PROMOTION_LEVEL,REVIVE_SECONDS,HP_PER_POINT,xpGoal,TOWN,RECALL,DUEL,isCaster,canEnterZone,completed} from './data.mjs';
 import {newForge,readForge,equipmentStat,recordClear,upgradeEquipment,canEnterTrial,newRunes,readRunes,changeRune,runeBonus,awardRunes} from './progression.mjs';
 import {hasMastery,skillsFor,masteryReward,masteryTier,readMasteries,grantMastery,unlockMastery} from './mastery.mjs';
 import {atGuild,canBecomeTank,learnSpell,readSpells,spellLearned} from './spells.mjs';
+import {startBossMechanic,stepBossMechanic} from './boss-mechanics.mjs';
 export const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 export const downed=player=>(player.downUntil||0)>0;
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
@@ -57,14 +58,19 @@ function copyBuild(player){
  return {...Object.fromEntries(buildValues.map(key=>[key,player[key]])),
   alloc:{...player.alloc},talents:{...player.talents}};
 }
-function readBuild(job,build){
+function restoredMaxHp(job,build,legacy){
+ const {hp,hpGrowth}=JOBS[job];
+ if(!hpGrowth)return hp;
+ return legacy?build.maxhp+(build.lv-1)*hpGrowth+build.alloc.maxhp*(HP_PER_POINT-6):build.maxhp;
+}
+function readBuild(job,build,legacy=false){
  if(!build||!buildValues.every(key=>Number.isFinite(build[key])&&build[key]>=0)||
    build.lv<1||build.lv>9999||build.maxhp<1||build.maxmp<1)return null;
  const checked=newBuild(job);
  if(!Object.keys(checked.alloc).every(key=>Number.isInteger(build.alloc?.[key])&&build.alloc[key]>=0))return null;
  Object.assign(checked,copyBuild(build));
  checked.talents={sight:Boolean(build.talents?.sight),speed:Boolean(build.talents?.speed)};
- if(job==='blind'||job==='samurai')checked.maxhp=JOBS[job].hp;
+ checked.maxhp=restoredMaxHp(job,checked,legacy);
  return checked;
 }
 export class World{
@@ -111,7 +117,7 @@ export class World{
  canTrain(stat){
   const p=this.p;
   if(!Object.hasOwn(p.alloc,stat)||p.pt<1)return false;
-  if(stat==='maxhp'&&['blind','samurai'].includes(p.job))return false;
+  if(stat==='maxhp'&&!JOBS[p.job].hpGrowth)return false;
   if((stat==='magic'||stat==='maxmp')&&!isCaster(p.job))return false;
   if((stat==='atk'||stat==='crit')&&isCaster(p.job))return false;
   return p.alloc[stat]<({atk:40,magic:60,maxhp:20,maxmp:20,crit:25}[stat]);
@@ -134,7 +140,7 @@ export class World{
   const hp=Math.round(boss?zone.bossHP*(1+.48*(group-1))*(this.trial?1.65:1):zone.hp*(this.trial?1.4:1));
   const row=boss?2:this.zone===1&&this.random()<.27?0:zone.row;
   this.enemies.push({id:++this.seq,...position,hp,max:hp,boss,row,cd:1,
-   tell:0,flash:0,pose:0,face:1,phase:1,rotation:0,tx:position.x,ty:position.y,variant:boss?(zone.encounter?.variant??(this.zone>=2?this.zone-2:null)):null,radius:0,attackType:'circle'});
+   tell:0,flash:0,pose:0,face:1,phase:1,rotation:0,specialCd:boss?(zone.encounter?5:8):0,tx:position.x,ty:position.y,variant:boss?(zone.encounter?.variant??(this.zone>=2?this.zone-2:null)):null,radius:0,attackType:'circle'});
   if(boss)this.notice(zone.boss+'が東の祭壇に現れた',true);
  }
  unlockBoss(){
@@ -228,7 +234,16 @@ export class World{
   if(!this.freshRuns&&dist(p,GATE)<110&&progress.clear){this.travel(this.zone===0||this.zone===2?this.zone+1:-1);return true;}
   this.notice('碑・門・灯火の近くで調べてください');return false;
  }
- gain(n){const p=this.p;p.xp+=n;while(p.xp>=xpGoal(p.lv)){p.xp-=xpGoal(p.lv);p.lv++;p.pt++;if(!downed(p)){p.hp=p.maxhp;p.mp=p.maxmp;}this.emit('fx',{kind:'level',x:p.x,y:p.y,r:120,color:'#ffe1a4'});this.notice('LEVEL UP · Lv.'+p.lv+' / 能力ポイント +1');}}
+ gain(n){
+  const p=this.p,growth=JOBS[p.job].hpGrowth;
+  p.xp+=n;
+  while(p.xp>=xpGoal(p.lv)){
+   p.xp-=xpGoal(p.lv);p.lv++;p.pt++;p.maxhp+=growth;
+   if(!downed(p)){p.hp=p.maxhp;p.mp=p.maxmp;}
+   this.emit('fx',{kind:'level',x:p.x,y:p.y,r:120,color:'#ffe1a4'});
+   this.notice('LEVEL UP · Lv.'+p.lv+' / 能力ポイント +1'+(growth?' / 最大HP +'+growth:''));
+  }
+ }
  hit(enemy,damage){
   if(enemy.hp<=0||this.wiped)return;
   const zone=ZONES[this.zone];
@@ -329,7 +344,7 @@ export class World{
   if(type==='dash'){if(p.dash>0)return false;p.dash=p.job==='blind'?1.65:2;p.inv=p.job==='blind'?.52:.4;p.cast=null;p.poseTime=.3;p.pose=1;const old={x:p.x,y:p.y};dashActor(this,p);this.emit('fx',{kind:'dash',...old,x2:p.x,y2:p.y,r:55,color:'#9cdde5'});this.emit('sound',{name:'dash'});return true;}
   if(type==='skill'){if(this.zone===-1)return false;const id=skillsFor(p)[value],s=SKILLS[id];if(!s||!spellLearned(p,id)||p.cast||p.cool[id]>0)return false;if(s.kind==='revive'&&!this.revivalTarget()){this.notice('範囲内に蘇生できる仲間がいません');return false;}if(p.mp<s.cost){this.notice('MPが足りません');return false;}if(s.hp&&p.hp<=s.hp){this.notice('鬼紅桜にはHP6以上が必要です');return false;}p.mp-=s.cost;if(s.hp)p.hp-=s.hp;p.cool[id]=s.cd;p.cast={id,left:s.cast};p.pose=3;p.poseTime=s.cast+.3;this.emit('fx',{kind:'cast',x:p.x,y:p.y,r:65,color:s.color,duration:s.cast});return true;}
   if(type==='potion'){if(p.potions<=0){this.notice('回復薬がありません');return false;}if(p.hp===p.maxhp&&p.mp===p.maxmp)return false;p.potions--;const boost=1+runeBonus(p,'spirit','recovery');p.hp=Math.min(p.maxhp,p.hp+p.maxhp*.6*boost);p.mp=Math.min(p.maxmp,p.mp+45*boost);this.emit('sound',{name:'heal'});this.notice('回復薬を使用');return true;}
-  if(type==='stat'){if(!this.canTrain(value))return false;p.pt--;p.alloc[value]++;if(value==='maxhp'){p.maxhp+=6;p.hp+=6;}else if(value==='maxmp'){p.maxmp+=10;p.mp+=10;}else if(value==='magic')p.magic+=p.alloc.magic<=50?2:1;return true;}
+  if(type==='stat'){if(!this.canTrain(value))return false;p.pt--;p.alloc[value]++;if(value==='maxhp'){p.maxhp+=HP_PER_POINT;p.hp+=HP_PER_POINT;}else if(value==='maxmp'){p.maxmp+=10;p.mp+=10;}else if(value==='magic')p.magic+=p.alloc.magic<=50?2:1;return true;}
   if(type==='buy'){if(this.zone!==-1||dist(p,TOWN.places[1])>=115)return false;const i=ITEMS.find(x=>x.id===value);if(!i||p.owned.includes(value)||p.gold<i.price||p.relics.length<(i.relics||0))return false;p.gold-=i.price;p.owned.push(value);p.gear[i.slot]=value;return true;}
   if(type==='forge'){
    if(!upgradeEquipment(p,this.zone,value))return false;
@@ -433,6 +448,7 @@ export class World{
   for(const e of this.enemies){
    if(this.wiped)return;
    if(e.hp<=0)continue;
+   if(e.mechanic){stepBossMechanic(this,e,party,dt);continue;}
    if(e.boss&&e.hp<e.max*.5&&e.phase===1){
     e.phase=2;this.notice(zone.boss+' · 第二形態',true);
     this.emit('fx',{kind:'nova',x:e.x,y:e.y,r:180,color:'#ff8357'});
@@ -452,6 +468,7 @@ export class World{
    e.cd-=dt;e.flash=Math.max(0,e.flash-dt);
    const d=dist(e,p),dx=p.x-e.x,dy=p.y-e.y;
    e.face=dx<0?-1:1;
+   if(e.boss&&d<460)e.specialCd-=dt;
    if(e.tell>0){
     e.pose=3;e.tell-=dt;
     if(e.tell<=0)this.landEnemyAttack(e,party,encounter);
@@ -461,7 +478,10 @@ export class World{
    if(d<(e.boss?800:450)&&d>45){
     this.move(e,dx/d*(e.boss?75:84)*dt,dy/d*(e.boss?75:84)*dt,e.boss?22:13);e.pose=1;
    }
-   if(e.cd<=0&&d<(e.boss?340:65)&&this.los(e,p))this.telegraphEnemyAttack(e,p,encounter);
+   if(e.cd<=0&&d<(e.boss?340:65)&&this.los(e,p)){
+    if(e.boss&&e.specialCd<=0)startBossMechanic(this,e,p,targets);
+    else this.telegraphEnemyAttack(e,p,encounter);
+   }
   }
   for(const s of this.shots){s.life-=dt;const steps=Math.ceil(Math.hypot(s.vx,s.vy)*dt/10);for(let i=0;i<steps&&s.life>0;i++){s.x+=s.vx*dt/steps;s.y+=s.vy*dt/steps;if(this.blocked(s.x,s.y,3)){s.life=0;break;}const e=this.enemies.find(e=>e.hp>0&&dist(s,e)<(e.boss?35:22));if(e){this.as(s.owner,()=>this.hit(e,s.damage));s.life=0;this.emit('fx',{kind:'burst',x:s.x,y:s.y,r:45,color:s.color});}}}
   for(const f of this.fields){f.life-=dt;f.tick-=dt;if(f.kind==='grace'&&f.tick<=0){f.tick=1;for(const p of party)if(!downed(p)&&dist(f,p)<f.r){p.hp=Math.min(p.maxhp,p.hp+Math.max(1,p.maxhp*.06));p.guard=Math.max(p.guard,1.1);}}if(f.kind==='well'){for(const e of this.enemies)if(dist(e,f)<f.r&&!e.boss){const d=dist(e,f)||1;this.move(e,(f.x-e.x)/d*65*dt,(f.y-e.y)/d*65*dt);}if(f.life<=0){for(const e of this.enemies)if(dist(e,f)<f.r&&this.los(f,e))this.as(f.owner,()=>this.hit(e,f.damage));this.emit('fx',{kind:'nova',x:f.x,y:f.y,r:f.r,color:f.color});}}}
@@ -486,8 +506,9 @@ export class World{
   if(this.zone===3&&e.attackType==='circle'){e.attackType='cross';e.radius=245;}
  }
  landEnemyAttack(e,party,encounter){
-  const damage=e.boss?(encounter?encounter.damage*(e.phase===3?1.45:e.phase===2?1.2:1):e.phase===2?24:17):
-   (encounter?.mobDamage??[7,11,15,19][this.zone]);
+  const zone=ZONES[this.zone];
+  const phaseFactor=e.phase===3?1.45:e.phase===2?(encounter?1.2:1.35):1;
+  const damage=e.boss?zone.bossDamage*phaseFactor:zone.mobDamage;
   for(const p of party){
    const distance=dist(p,{x:e.tx,y:e.ty});
    const cross=Math.abs(p.x-e.tx)<37||Math.abs(p.y-e.ty)<37;
@@ -504,8 +525,9 @@ export class World{
   e.pose=2;
  }
  lineHit(p,a,b,r){const dx=b.x-a.x,dy=b.y-a.y,t=clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/(dx*dx+dy*dy||1),0,1);return dist(p,{x:a.x+dx*t,y:a.y+dy*t})<r;}
- save(){return {version:6,seed:this.seed,zone:this.zone,trial:this.trial,storyAccepted:this.storyAccepted,p:structuredClone(this.p),progress:structuredClone(this.progress)};}
- static load(s){if(!s||![2,3,4,5,6].includes(s.version)||!Object.hasOwn(JOBS,s.p?.job)||!Array.isArray(s.progress)||s.progress.length!==(s.version>=6?ZONES.length:s.version>=4?STORY_COUNT:2)||!Number.isInteger(s.zone)||s.zone< -1||s.zone>=s.progress.length)throw Error('セーブデータの形式が不正です');const w=new World(s.p.name,s.p.job,s.seed);const p=s.p;for(const k of ['hp','maxhp','mp','maxmp','lv','xp','pt','atk','magic','gold','x','y','potions'])if(!Number.isFinite(p[k])||p[k]<0)throw Error('セーブデータの数値が不正です');if(p.maxhp<1||p.maxmp<1||p.lv<1||p.lv>9999||!p.alloc||!p.gear||!p.talents||!Array.isArray(p.owned))throw Error('セーブデータが破損しています');for(const k of Object.keys(w.p.alloc))if(!Number.isFinite(p.alloc[k])||p.alloc[k]<0)throw Error('能力値が不正です');for(const id of p.owned)if(!ITEMS.some(i=>i.id===id))throw Error('装備が不正です');for(const id of Object.values(p.gear))if(id!==null&&!p.owned.includes(id))throw Error('未所持の装備です');for(const v of s.progress)if(!Number.isFinite(v.kills)||v.kills<0||typeof v.clear!=='boolean')throw Error('進行状況が不正です');for(const slot of ['weapon','armor'])if(p.gear[slot]!==null&&!ITEMS.some(i=>i.id===p.gear[slot]&&i.slot===slot))throw Error('装備スロットが不正です');for(const k of ['fx','fy','cd','dash','inv','guard','focus','poseTime'])if(!Number.isFinite(p[k]))throw Error('状態値が不正です');w.p={...w.p,...structuredClone(p),name:String(p.name).trim().slice(0,16)||'旅人',cool:{},cast:null,inv:2,pose:0,poseTime:0};if(p.job==='blind'||p.job==='samurai')w.p.maxhp=JOBS[p.job].hp;
+ save(){return {version:7,seed:this.seed,zone:this.zone,trial:this.trial,storyAccepted:this.storyAccepted,p:structuredClone(this.p),progress:structuredClone(this.progress)};}
+ static load(s){if(!s||![2,3,4,5,6,7].includes(s.version)||!Object.hasOwn(JOBS,s.p?.job)||!Array.isArray(s.progress)||s.progress.length!==(s.version>=6?ZONES.length:s.version>=4?STORY_COUNT:2)||!Number.isInteger(s.zone)||s.zone< -1||s.zone>=s.progress.length)throw Error('セーブデータの形式が不正です');const w=new World(s.p.name,s.p.job,s.seed);const p=s.p;for(const k of ['hp','maxhp','mp','maxmp','lv','xp','pt','atk','magic','gold','x','y','potions'])if(!Number.isFinite(p[k])||p[k]<0)throw Error('セーブデータの数値が不正です');if(p.maxhp<1||p.maxmp<1||p.lv<1||p.lv>9999||!p.alloc||!p.gear||!p.talents||!Array.isArray(p.owned))throw Error('セーブデータが破損しています');for(const k of Object.keys(w.p.alloc))if(!Number.isFinite(p.alloc[k])||p.alloc[k]<0)throw Error('能力値が不正です');for(const id of p.owned)if(!ITEMS.some(i=>i.id===id))throw Error('装備が不正です');for(const id of Object.values(p.gear))if(id!==null&&!p.owned.includes(id))throw Error('未所持の装備です');for(const v of s.progress)if(!Number.isFinite(v.kills)||v.kills<0||typeof v.clear!=='boolean')throw Error('進行状況が不正です');for(const slot of ['weapon','armor'])if(p.gear[slot]!==null&&!ITEMS.some(i=>i.id===p.gear[slot]&&i.slot===slot))throw Error('装備スロットが不正です');for(const k of ['fx','fy','cd','dash','inv','guard','focus','poseTime'])if(!Number.isFinite(p[k]))throw Error('状態値が不正です');w.p={...w.p,...structuredClone(p),name:String(p.name).trim().slice(0,16)||'旅人',cool:{},cast:null,inv:2,pose:0,poseTime:0};
+  w.p.maxhp=restoredMaxHp(p.job,p,s.version<7);
   if(s.version===2&&isCaster(p.job)){
    const moved=Math.min(p.alloc.atk,Math.max(0,20-p.alloc.maxmp));
    w.p.alloc.maxmp+=moved;w.p.pt+=p.alloc.atk-moved+p.alloc.crit;
@@ -517,7 +539,7 @@ export class World{
   w.p.samuraiUnlocked=Boolean(p.samuraiUnlocked||p.job==='samurai');
   w.p.trialCleared=Boolean(p.trialCleared||(s.version<4&&p.job==='blind'&&s.progress[1].clear));
   w.p.jobBuilds=Object.fromEntries(Object.keys(JOBS).flatMap(job=>{
-   const build=readBuild(job,p.jobBuilds?.[job]);return build?[[job,build]]:[];
+   const build=readBuild(job,p.jobBuilds?.[job],s.version<7);return build?[[job,build]]:[];
   }));
   w.p.duelBest=Object.fromEntries(ZONES.flatMap((_,index)=>{
    const seconds=p.duelBest?.[index];return Number.isInteger(seconds)&&seconds>0?[[index,seconds]]:[];
@@ -527,7 +549,7 @@ export class World{
   w.p.masteries=readMasteries(p.masteries);
   w.p.relics=[...new Set(Array.isArray(p.relics)?p.relics.filter(id=>ZONES.some(zone=>zone.rewards.some(cache=>cache.id===id))):[])];
   w.p.patrolKills=Number.isInteger(p.patrolKills)?clamp(p.patrolKills,0,12):null;
-  w.p.hp=clamp(p.hp,1,w.p.maxhp);w.p.mp=clamp(p.mp,0,w.p.maxmp);
+  w.p.hp=clamp(s.version<7&&p.maxhp!==w.p.maxhp?Math.round(p.hp/p.maxhp*w.p.maxhp):p.hp,1,w.p.maxhp);w.p.mp=clamp(p.mp,0,w.p.maxmp);
   w.zone=s.version===2||ZONES[s.zone]?.cores?-1:s.zone;
   w.walls=makeWalls(w.zone);
   w.trial=w.zone>=0&&s.trial===true&&(s.progress[w.zone]?.clear||s.progress[w.zone]?.completed===true);
