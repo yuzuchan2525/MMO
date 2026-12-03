@@ -259,7 +259,12 @@ function partyTabs(seat){
 function bindPartyTabs(render){
  $('panelBody').querySelectorAll('[data-seat]').forEach(button=>button.onclick=()=>render(Number(button.dataset.seat)));
 }
-function stats(seat=1){const w=session.world,p=actorFor(seat);openModal('育成',partyTabs(seat)+`<div class="growth-nav"><button id="openTree">スキルツリー・奥義</button> ${SPELLBOOK[p.job]?'<button id="openSpells">魔導書</button>':''}</div><div class="character-summary">${hero(JOBS[p.job].row,p.job==='blind'?'hero-art blind-art':'hero-art')}<div><p class="area-status">Lv. ${p.lv}</p><h3>${JOBS[p.job].name}</h3><p>${JOBS[p.job].desc}</p><strong>振り分け可能 ${p.pt} pt</strong></div></div>`+Object.entries(isCaster(p.job)?{magic:'魔力',maxmp:'最大MP',maxhp:'最大HP'}:{atk:'物理強化',maxhp:'最大HP',crit:'会心'}).map(([k,label])=>`<div class="statrow"><span>${label} <small>${p.alloc[k]} pt</small></span><button data-stat="${k}" ${!w.as(p,()=>w.canTrain(k))?'disabled':''}>＋</button></div>`).join('')+`<p>通常攻撃 ${w.as(p,()=>w.damage('attack'))} / 魔力 ${p.magic+w.as(p,()=>w.bonus('magic'))}<br>${isCaster(p.job)?'最大MPは1ptで+10。MPの自然回復も少し速くなります。':'物理は振るほど上昇幅が緩やかになります。会心率は最大30%。'}</p>`+(p.job==='blind'?`<p>心眼の覚醒：各10ptで修得。両方修得し、Lv${PROMOTION_LEVEL}に到達して心眼で第二章のボスを倒すと転職できます。</p><button data-talent="sight" ${p.talents.sight||p.pt<10?'disabled':''}>開眼の極意 ${p.talents.sight?'修得済':'10pt'}</button> <button data-talent="speed" ${p.talents.speed||p.pt<10?'disabled':''}>歩法の極意 ${p.talents.speed?'修得済':'10pt'}</button><p><button id="promote" ${!w.as(p,()=>w.canPromote())?'disabled':''}>サムライへ転職</button></p>`:'')+`<div class="skill-list">${JOBS[p.job].skills.map(id=>{const s=SKILLS[id];return `<div class="item">${icon(s.icon)}<div>${s.name}<small>MP ${s.cost} / CT ${s.cd}秒 / 詠唱 ${s.cast}秒</small></div></div>`;}).join('')}</div>`,'stats');
+function skillStats(world,player,id){
+ const s=SKILLS[id];
+ const damage=s.magicPower?' / 基本威力 '+world.as(player,()=>world.damage(id)):'';
+ return `MP ${s.cost} / CT ${s.cd}秒 / 詠唱 ${s.cast}秒${damage}`;
+}
+function stats(seat=1){const w=session.world,p=actorFor(seat);openModal('育成',partyTabs(seat)+`<div class="growth-nav"><button id="openTree">スキルツリー・奥義</button> ${SPELLBOOK[p.job]?'<button id="openSpells">魔導書</button>':''}</div><div class="character-summary">${hero(JOBS[p.job].row,p.job==='blind'?'hero-art blind-art':'hero-art')}<div><p class="area-status">Lv. ${p.lv}</p><h3>${JOBS[p.job].name}</h3><p>${JOBS[p.job].desc}</p><strong>振り分け可能 ${p.pt} pt</strong></div></div>`+Object.entries(isCaster(p.job)?{magic:'魔力',maxmp:'最大MP',maxhp:'最大HP'}:{atk:'物理強化',maxhp:'最大HP',crit:'会心'}).map(([k,label])=>`<div class="statrow"><span>${label} <small>${p.alloc[k]} pt</small></span><button data-stat="${k}" ${!w.as(p,()=>w.canTrain(k))?'disabled':''}>＋</button></div>`).join('')+`<p>通常攻撃 ${w.as(p,()=>w.damage('attack'))} / 魔力 ${p.magic+w.as(p,()=>w.bonus('magic'))}<br>${isCaster(p.job)?'最大MPは1ptで+10。MPの自然回復も少し速くなります。':'物理は振るほど上昇幅が緩やかになります。会心率は最大30%。'}</p>`+(p.job==='blind'?`<p>心眼の覚醒：各10ptで修得。両方修得し、Lv${PROMOTION_LEVEL}に到達して心眼で第二章のボスを倒すと転職できます。</p><button data-talent="sight" ${p.talents.sight||p.pt<10?'disabled':''}>開眼の極意 ${p.talents.sight?'修得済':'10pt'}</button> <button data-talent="speed" ${p.talents.speed||p.pt<10?'disabled':''}>歩法の極意 ${p.talents.speed?'修得済':'10pt'}</button><p><button id="promote" ${!w.as(p,()=>w.canPromote())?'disabled':''}>サムライへ転職</button></p>`:'')+`<div class="skill-list">${JOBS[p.job].skills.map(id=>{const s=SKILLS[id];return `<div class="item">${icon(s.icon)}<div>${s.name}<small>${skillStats(w,p,id)}</small></div></div>`;}).join('')}</div>`,'stats');
  bindPartyTabs(stats);
  $('openTree').onclick=()=>skillTree(seat);
  if($('openSpells'))$('openSpells').onclick=()=>spellShop(seat);
@@ -342,7 +347,7 @@ function spellShop(seat=1){
  <div class="skill-list">${Object.entries(offers).map(([id,offer])=>{
   const skill=SKILLS[id],learned=spellLearned(p,id);
   return `<div class="item">${icon(skill.icon)}<div><strong>${skill.name}</strong>
-   <small>Lv.${offer.level} · ${offer.gold} G · MP ${skill.cost}</small>${skill.kind==='revive'?'<small>範囲内の戦闘不能者1人をHP50%で蘇生</small>':''}</div>
+   <small>Lv.${offer.level} · ${offer.gold} G</small><small>${skillStats(world,p,id)}</small>${skill.kind==='revive'?'<small>範囲内の戦闘不能者1人をHP50%で蘇生</small>':''}</div>
    <button data-learn="${id}" ${learned||!atGuild(p,world.zone)||p.lv<offer.level||p.gold<offer.gold?'disabled':''}>${learned?'習得済み':'購入・習得'}</button></div>`;
  }).join('')}</div><button id="backJobs">職業一覧へ</button>`,'spells');
  $('backJobs').onclick=()=>jobAltar(seat);

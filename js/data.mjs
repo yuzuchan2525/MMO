@@ -1,8 +1,8 @@
-export const VERSION='0.08.6';
+export const VERSION='0.08.7';
 export const TILE=48, COLS=46, ROWS=36, WIDTH=TILE*COLS, HEIGHT=TILE*ROWS;
 export const PROMOTION_LEVEL=50;
 export const TANK_LEVEL=10, REVIVE_SECONDS=60;
-export const xpGoal=level=>level<=10?level*35:350+(level-10)*12;
+export const xpGoal=level=>55+(Math.min(level,10)-1)*48+Math.max(0,level-10)*17;
 export const START={x:7*TILE,y:17*TILE}, GATE={x:39*TILE,y:17*TILE};
 const point=(x,y)=>({x:x*TILE,y:y*TILE});
 export const TOWN={
@@ -34,15 +34,15 @@ export const SKILLS={
  rally:{name:'息を整える',cost:20,cd:18,cast:.55,icon:10,color:'#d8c89a',range:60,kind:'rally'},
  taunt:{name:'挑発',cost:14,cd:9,cast:.25,icon:10,color:'#ffbf82',range:380,kind:'taunt'},
  blessing:{name:'蘇生の祈り',cost:50,cd:35,cast:1.5,icon:9,color:'#f8dfa3',range:260,kind:'revive'},
- fire:{name:'火球',cost:12,cd:1.2,cast:.22,icon:4,color:'#ffa154',range:540,kind:'shot'},
- light:{name:'雷閃',cost:35,cd:5,cast:.45,icon:5,color:'#8bdcff',range:680,kind:'beam'},
- gravity:{name:'グラヴィティ',cost:65,cd:15,cast:.65,icon:6,color:'#b68aff',range:250,kind:'well'},
- nova:{name:'アストラルノヴァ',cost:90,cd:30,cast:1.2,icon:7,color:'#ffdb9f',range:350,kind:'area'},
+ fire:{name:'火球',cost:10,cd:1.8,cast:.22,icon:4,color:'#ffa154',range:540,kind:'shot',magicPower:[18,.85]},
+ light:{name:'雷閃',cost:23,cd:5,cast:.45,icon:5,color:'#8bdcff',range:680,kind:'beam',magicPower:[30,2.35]},
+ gravity:{name:'グラヴィティ',cost:33,cd:9.5,cast:.65,icon:6,color:'#b68aff',range:250,kind:'well',magicPower:[48,3.15]},
+ nova:{name:'アストラルノヴァ',cost:48,cd:15,cast:1.2,icon:7,color:'#ffdb9f',range:350,kind:'area',magicPower:[85,4.75]},
  sakura:{name:'桜舞・紅桜',cost:0,cd:10,cast:.32,icon:8,color:'#ffa6cc',range:210,kind:'area'},
  oni:{name:'桜舞・鬼紅桜',cost:0,hp:5,cd:5,cast:.3,icon:8,color:'#ff7ea9',range:270,kind:'area'},
  quake:{name:'震地撃',cost:20,cd:8,cast:.3,icon:11,color:'#b6e6ef',range:150,kind:'area'},
  guard:{name:'鉄壁',cost:18,cd:15,cast:.2,icon:10,color:'#b8d9ff',range:80,kind:'guard'},
- judgment:{name:'天罰',cost:8,cd:1.3,cast:.25,icon:7,color:'#fff0a8',range:520,kind:'shot'},
+ judgment:{name:'天罰',cost:8,cd:2,cast:.25,icon:7,color:'#fff0a8',range:520,kind:'shot',magicPower:[15,.82]},
  heal:{name:'エリアヒール',cost:40,cd:5,cast:.45,icon:9,color:'#acffbe',range:180,kind:'heal'},
  grace:{name:'聖域',cost:60,cd:20,cast:.6,icon:9,color:'#c6ffba',range:170,kind:'grace'},
  focus:{name:'開眼',cost:20,cd:18,cast:.2,icon:5,color:'#ffd7e4',range:100,kind:'focus'}
@@ -60,6 +60,7 @@ for(const [job,[name,description,icon,color,pattern]] of Object.entries(ultimate
  SKILLS['ultimate-'+job]={name,description,icon,color,pattern,kind:'ultimate',
   cost:job==='blind'||job==='samurai'?0:job==='mage'?70:50,cd:38,cast:.85,range:320};
 }
+SKILLS['ultimate-mage'].magicPower=[105,5.35];
 export const ITEMS=[
  {id:'rust',name:'旅人の剣',slot:'weapon',atk:0,magic:0,price:0,icon:0},
  {id:'iron',name:'黒鉄の長剣',slot:'weapon',atk:12,magic:0,price:60,icon:0},
@@ -71,21 +72,21 @@ export const ITEMS=[
  {id:'eclipse-plate',name:'蝕紋の胸甲',slot:'armor',def:.23,price:320,icon:2,relics:6}
 ];
 export const ZONES=[
- {name:'蝕日の廃修道院',subtitle:'第一章 — 消えた鐘の音',hp:48,bossHP:540,boss:'鐘楼の守護者',row:0,quota:5,level:'Lv.1–5',art:'court',
+ {name:'蝕日の廃修道院',subtitle:'第一章 — 消えた鐘の音',hp:48,bossHP:540,mobXp:35,bossXp:400,boss:'鐘楼の守護者',row:0,quota:5,level:'Lv.1–5',art:'court',
   description:'鐘が止んだ夜、巡礼者たちはここで姿を消した。回廊を抜け、鐘楼の守護者を倒す。',
   rewards:[{id:'abbey-key',name:'鐘楼の合鍵'},{id:'abbey-script',name:'巡礼者の手記'}],
   seals:[{id:'bell',...point(21,13),name:'ひび割れた鐘',clue:'鐘の内側に、宵鐘の町から消えた巡礼者の名が刻まれている。'}]},
- {name:'灰燼の地下聖堂',subtitle:'第二章 — 黒き灯火',hp:84,bossHP:1350,boss:'灰燼の巨像',row:1,quota:7,level:'Lv.5–10',art:'crypt',
+ {name:'灰燼の地下聖堂',subtitle:'第二章 — 黒き灯火',hp:84,bossHP:1350,mobXp:95,bossXp:575,boss:'灰燼の巨像',row:1,quota:7,level:'Lv.5–10',art:'crypt',
   description:'誓約の碑と黒き灯火を調べ、灰燼の巨像が守る巡礼者の行方を突き止める。',
   rewards:[{id:'crypt-chain',name:'灰被りの鎖'},{id:'crypt-oath',name:'破れた誓約書'}],
   seals:[{id:'oath',...point(17,23),name:'誓約の碑',clue:'「鐘が鳴り止むとき、次の鐘守が灰を引き受ける」'},
    {id:'flame',...point(29,10),name:'黒き灯火',clue:'灯火に触れると、失踪した巡礼者たちの声が響く。全員まだ生きている。'}]},
- {name:'潮蝕の回廊',subtitle:'第三章 — 潮が運ぶ灯',hp:126,bossHP:2130,boss:'潮喰らいの司祭',row:1,quota:7,level:'Lv.10–16',art:'coast',
+ {name:'潮蝕の回廊',subtitle:'第三章 — 潮が運ぶ灯',hp:126,bossHP:2130,mobXp:130,bossXp:825,boss:'潮喰らいの司祭',row:1,quota:7,level:'Lv.10–16',art:'coast',
   description:'鐘の音が海へ届く晩、沖に消えた灯台が姿を現す。二つの潮標から失われた航路をたどる。',
   rewards:[{id:'coast-compass',name:'沈まぬ羅針盤'},{id:'coast-token',name:'船団の銅章'}],
   seals:[{id:'tide-low',...point(16,10),name:'引き潮の標',clue:'標の文字は船の進路ではなく、鐘の音が消える時刻を示していた。'},
    {id:'tide-high',...point(28,25),name:'満ち潮の標',clue:'灯台から山頂へ細い光が伸びる。星の並びが、あの夜の鐘と一致している。'}]},
- {name:'星蝕の観測塔',subtitle:'第四章 — 誰が鐘を鳴らす',hp:168,bossHP:3150,boss:'星蝕の番人',row:1,quota:9,level:'Lv.16–24',art:'spire',
+ {name:'星蝕の観測塔',subtitle:'第四章 — 誰が鐘を鳴らす',hp:168,bossHP:3150,mobXp:165,bossXp:1050,boss:'星蝕の番人',row:1,quota:9,level:'Lv.16–24',art:'spire',
   description:'潮の標が示した山頂。星盤の三つの歯車を読み解き、鐘を止め続けてきたものに対面する。',
   rewards:[{id:'spire-lens',name:'宵星のレンズ'},{id:'spire-brass',name:'欠けた星盤歯車'}],
   seals:[{id:'orbit-north',...point(17,9),name:'北天の星盤',clue:'灰も潮も、蝕を記録する同じ装置から流れ出していた。'},

@@ -70,14 +70,13 @@ export class World{
  los(a,b){const d=dist(a,b),steps=Math.ceil(d/12);for(let i=1;i<steps;i++)if(this.blocked(a.x+(b.x-a.x)*i/steps,a.y+(b.y-a.y)*i/steps,1))return false;return true;}
  bonus(stat){return Object.values(this.p.gear).reduce((v,id)=>v+(equipmentStat(ITEMS.find(x=>x.id===id),this.p.forge.ranks[id]||0,stat)),0);}
  damage(id){
-  const p=this.p, magic=p.magic+this.bonus('magic');
+  const p=this.p, magicPower=SKILLS[id]?.magicPower;
+  if(magicPower){
+   const [base,scale]=magicPower;
+   return Math.round(base+(p.magic+this.bonus('magic'))*scale);
+  }
   const blade=p.atk+this.bonus('atk')+Math.floor(15*Math.log2(1+p.alloc.atk/3));
   switch(id){
-   case 'fire': return Math.round(19+magic*1.32);
-   case 'judgment': return Math.round(15+magic*1.28);
-   case 'light': return Math.round(40+magic*2.1);
-   case 'nova': return Math.round(125+magic*3.1);
-   case 'gravity': return Math.round(58+magic*2.15);
    case 'sakura': return Math.round((p.job==='blind'?24:55)+blade*1.8);
    case 'oni': return 850+4*blade+(p.lv-PROMOTION_LEVEL)*18;
    case 'quake': return 32+blade*2;
@@ -228,13 +227,13 @@ export class World{
   const results=[];
   const zone=ZONES[this.zone];
   const xpFactor=this.trial?1.5:1;
-  const bossXp=Math.round([650,650,900,1150][this.zone]*xpFactor);
+  const baseXp=Math.round((enemy.boss?zone.bossXp:zone.mobXp)*xpFactor);
+  const xp=duel?Math.round(baseXp*.45):baseXp;
   const bossGold=this.trial?180:100;
   for(const member of this.party()){
    if(!enemy.boss&&dist(member,enemy)>=800&&member!==this.p)continue;
    this.as(member,()=>{
-    const xp=enemy.boss?bossXp:Math.round([45,105,140,175][this.zone]*xpFactor);
-    this.gain(duel?Math.round(xp*.45):xp);
+    this.gain(xp);
     member.gold+=duel?55:enemy.boss?bossGold:8;
     if(this.zone===1&&!enemy.boss&&member.patrolKills!==null)member.patrolKills=Math.min(12,member.patrolKills+1);
     if(enemy.boss&&this.zone===1&&member.job==='blind')member.trialCleared=true;
@@ -245,7 +244,7 @@ export class World{
      const embers=duel?0:recordClear(member,this.zone,this.trial,seconds);
      const masteryPoints=duel?0:masteryReward(this.zone,this.trial);
      if(masteryPoints)grantMastery(member,masteryPoints,this.trial);
-     const receipt={zone:this.zone,duel,trial:this.trial,embers,masteryPoints,seconds,xp:duel?Math.round(bossXp*.45):bossXp,
+     const receipt={zone:this.zone,duel,trial:this.trial,embers,masteryPoints,seconds,xp,
       gold:duel?55:bossGold,potions:duel?0:2,relics,damage:enemy.damageBy[member.partyId||'solo']||0};
      member.lastResult=receipt;
      results.push({name:member.name,job:member.job,partyId:member.partyId,receipt});
@@ -356,7 +355,7 @@ export class World{
    for(const ally of this.party())if(!downed(ally)&&dist(p,ally)<=range)ally.guard=Math.max(ally.guard,legend?14:ascended?10:6);
   }
   if(p.job==='blind')p.inv=Math.max(p.inv,ascended?1.6:.8);
-  const power=p.job==='mage'?55+2.7*(p.magic+this.bonus('magic')):50+this.damage('attack')*3;
+  const power=skill.magicPower?this.damage('ultimate-'+p.job):50+this.damage('attack')*3;
   for(const enemy of this.enemies.slice())if(enemy.hp>0&&dist(p,enemy)<=range&&this.los(p,enemy)){
    if(skill.pattern==='bastion'){enemy.taunt=p;enemy.tauntUntil=this.time+8;}
    this.hit(enemy,power*(legend?2.3:ascended?1.8:1));
