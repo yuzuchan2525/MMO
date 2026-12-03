@@ -1,0 +1,127 @@
+[
+  {
+    "path": "assets/audio/battle-loop.wav",
+    "bytes": 784044,
+    "sha256": "f87d03cf69d0120d1719fee74dac927dcb9982a04fd1ca0de90fc84285b37093"
+  },
+  {
+    "path": "assets/audio/dash.mp3",
+    "bytes": 2551,
+    "sha256": "d2c1c1f3b249792c6c5e80b6048ddda61f381e370c363cb5b8a6dca7a5685933"
+  },
+  {
+    "path": "assets/audio/fire.mp3",
+    "bytes": 3178,
+    "sha256": "d0ebdb243da4ed5419fda912d5a84aef8fe66c18e3028a42f4b1b68fdd0b6062"
+  },
+  {
+    "path": "assets/audio/gravity.mp3",
+    "bytes": 4850,
+    "sha256": "f2ca00d998b458be15983e260f3d1533dd267051bf6856769409f8be42341910"
+  },
+  {
+    "path": "assets/audio/heal.mp3",
+    "bytes": 4641,
+    "sha256": "07d294a0d715dec0258673f58b8dafc9403b2bca4cb7f1ef1d9271185275d94e"
+  },
+  {
+    "path": "assets/audio/home.mp3",
+    "bytes": 208396,
+    "sha256": "25aebeb5f1bc9e6946d41a2b17131f8d35bcc097f2459e56988167e1cdec6aaa"
+  },
+  {
+    "path": "assets/audio/sword.mp3",
+    "bytes": 2760,
+    "sha256": "4c9184f0a70c11c8748d4ff5d67477d7ea2bef97f97d3ccad3b61cf19cf59e20"
+  },
+  {
+    "path": "assets/blind.webp",
+    "bytes": 227628,
+    "sha256": "98231887ecbbcdfb0168f769c33a6248c3fac5f84c29ce700c85326842ae0cf8"
+  },
+  {
+    "path": "assets/chapter-bosses.webp",
+    "bytes": 1446962,
+    "sha256": "740fbc09a13b0054a38d79ce263fa00728d26b565da4dcb87833bb95ef0624b4"
+  },
+  {
+    "path": "assets/coast.webp",
+    "bytes": 238136,
+    "sha256": "ff6b23f7bb06b84b29b0e3b1b84c9e3c1f150d2c5b1a4a13a98cafbc78e1019f"
+  },
+  {
+    "path": "assets/court.webp",
+    "bytes": 285388,
+    "sha256": "c438ca46e3acc6387ca0540924435a55fba1fea670707eb68999b2a735bd5a24"
+  },
+  {
+    "path": "assets/crypt.webp",
+    "bytes": 240488,
+    "sha256": "e611a580fde5a350c074217b2f083f14d52bc1728b54214bb5514e32db16caa1"
+  },
+  {
+    "path": "assets/dungeon-props.webp",
+    "bytes": 2010248,
+    "sha256": "d9ebb8ee506f387729ad75786936b51d2dbd987be6ed1d449c9aa537e674f40b"
+  },
+  {
+    "path": "assets/enemies.webp",
+    "bytes": 664908,
+    "sha256": "6e3b18af37037c1971d6676917b7378b10ac79439a68bec617f9db47ec18b45a"
+  },
+  {
+    "path": "assets/heroes.webp",
+    "bytes": 702308,
+    "sha256": "d7217b9cb133a108d715f28be13c1b287b19d21d4117e0dcaf2aaa15a3d91500"
+  },
+  {
+    "path": "assets/icons.webp",
+    "bytes": 336928,
+    "sha256": "68f5257ca386f4d87afa8475e9ef82861f2470d528839b4400612e8b91f6267c"
+  },
+  {
+    "path": "assets/realm-banner.webp",
+    "bytes": 42658,
+    "sha256": "31d04bc58bf8b2aeeb10b7c9e98783c6dfbe3d2ae07cc604afee2479d954522d"
+  },
+  {
+    "path": "assets/realm-compass.webp",
+    "bytes": 36952,
+    "sha256": "b132b6558f1ae34d36f0c3282385b21012ecd4055a9cb6f325bbc6b06071c644"
+  },
+  {
+    "path": "assets/realm-crest.webp",
+    "bytes": 42708,
+    "sha256": "d782cb2ad1ef4299769ed8cd75b8f45ed6a1c3e2b45fe84b8804e08eecf2b702"
+  },
+  {
+    "path": "assets/realm-portrait.webp",
+    "bytes": 40426,
+    "sha256": "e261e3713962e1e3d31b5c5e1d381e9485285d77d3ec7129ac4133ec71657714"
+  },
+  {
+    "path": "assets/rewards.webp",
+    "bytes": 193406,
+    "sha256": "1bd551bf71b5d91579dbf55de2669e216621c88b068bce416f9998939c9de23a"
+  },
+  {
+    "path": "assets/spire.webp",
+    "bytes": 252754,
+    "sha256": "d0bcd2d680125fa1e245c2543edb07a8db9f93f4a851c237b89c3be84adc9040"
+  },
+  {
+    "path": "assets/story-atlas.webp",
+    "bytes": 1839774,
+    "sha256": "2fe8278c3539891f2efa6412f02ee2d39c632687515cbbe3458908b8c657d27a"
+  },
+  {
+    "path": "assets/town.webp",
+    "bytes": 518190,
+    "sha256": "f468fb51e2ce9ed6628df8500e920004ba3548e9f745ed849fa65f25e6325f52"
+  },
+  {
+    "path": "assets/world-map.webp",
+    "bytes": 563694,
+    "sha256": "ae7085387de407d817a048abd0d67199f1fd5df2b33d8ab49e72b53fadab03ed"
+  }
+]

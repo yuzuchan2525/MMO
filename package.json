@@ -1,0 +1,11 @@
+{
+  "name": "eclipse-friend-test",
+  "private": true,
+  "version": "0.8.2",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "start": "node serve.mjs"
+  }
+}

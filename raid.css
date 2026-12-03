@@ -1,0 +1,139 @@
+#hud {
+ top:16px;bottom:auto;left:22px;gap:12px;padding:8px 17px 8px 9px;
+ border:1px solid #a8925b79;border-radius:48px 10px 10px 48px;
+ background:linear-gradient(95deg,#10151ddd,#131b25e8 72%,#2526308c);
+}
+#hud .portrait {width:66px;height:66px;outline:2px solid #443923;box-shadow:0 0 13px #ddb26527}
+#hud .hstats .bar.xp {
+ position:fixed;bottom:15px;left:18vw;width:64vw;margin:0;height:9px;
+ border:1px solid #bfa76b94;background:#131924;box-shadow:0 2px 10px #0008;
+}
+#hud {filter:none}
+#hud .hstats .bar.xp span {line-height:8px}
+#hud .hstats {width:clamp(135px,14vw,215px)}
+#hud .hp i,#bossHud .hp i {background:linear-gradient(#e2877b 0%,#a84150 50%,#652032)}
+#hud .mp i {background:linear-gradient(#7bcdef,#397cad 60%,#2b4b7b)}
+#right {top:15px;right:17px;display:flex;align-items:flex-end;flex-direction:column}
+#mapButton {
+ width:145px;height:145px;border:2px solid #c2a878;border-radius:50%;position:relative;
+ box-shadow:0 0 0 4px #131921eb,0 8px 24px #000a,inset 0 0 0 2px #352b1f;padding:6px;
+ background:#0e1723;
+}
+#mapButton::before {
+ content:"N";position:absolute;top:2px;left:50%;transform:translateX(-50%);color:#eedbb1;
+ font:10px Georgia,serif;line-height:1;background:#1d2631;padding:3px;border-radius:3px;z-index:1;
+}
+#mini {width:100%;height:100%;border-radius:50%;border:1px solid #88735255}
+.menus {max-width:220px;justify-content:flex-end;flex-wrap:wrap;gap:4px}
+.menus button {padding:6px 9px;background:#101823e8;border-color:#a58e5c73}
+#zone {
+ top:213px;left:auto;right:17px;transform:none;width:220px;text-align:left;padding:10px 12px;
+ background:linear-gradient(120deg,#171d26ef,#0d141cc9);border:1px solid #ad95634f;border-radius:8px;
+}
+#zone strong {font-size:16px;letter-spacing:.06em;white-space:normal}
+#zone #quest {border-width:0 0 0 2px;border-radius:3px;text-align:left;line-height:1.55;font-size:11px;padding:3px 7px}
+#zone #partyInfo {color:#9ad6bf}
+#partyRoster {
+ position:absolute;top:113px;left:22px;width:224px;box-sizing:border-box;padding:9px 10px;
+ border:1px solid #ad956358;background:linear-gradient(125deg,#151e28ee,#0e1724a5);border-radius:8px;
+}
+#rosterTitle {font-size:11px;letter-spacing:.1em;color:#dbc79d}
+.roster-member {display:grid;grid-template-columns:36px minmax(0,1fr);align-items:center;gap:7px;margin-top:7px;padding-top:7px;border-top:1px solid #ab986149}
+.member-art {display:block;width:36px;height:36px;border-radius:50%;border:1px solid #95835e;background:#202d36 url(assets/heroes.webp) no-repeat;background-size:400% 400%}
+.member-art.blind-art {background-image:url(assets/blind.webp);background-size:400% 100%;background-position:0 0!important}
+.roster-member strong,.roster-member small {display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;line-height:1.25}
+.roster-member strong {font-size:12px;color:#f3e6c9}.roster-member small {font-size:9px;color:#a8bac2}
+.member-bars {display:grid;gap:2px;margin-top:3px;background:#1b2430}
+.member-bars i {display:block;height:3px;border-radius:2px}
+.member-hp {background:linear-gradient(90deg,#a3324a,#e17d75)}.member-mp {background:linear-gradient(90deg,#426b9e,#8ed6f0)}
+#bossHud {
+ top:12px;display:flex;align-items:center;width:min(45vw,590px);gap:7px;padding:5px 12px 5px 4px;
+ background:linear-gradient(90deg,#1e1823e8,#121724e3 70%,#131825b5);
+ border:1px solid #b1915e8c;border-radius:44px 8px 8px 44px;text-align:left;
+}
+.boss-emblem {width:52px;height:52px;flex-shrink:0;border-radius:50%;border:1px solid #d2a66e;background:#36252b url(assets/enemies.webp) no-repeat;background-size:500% 385%;background-position:0 92%}
+.boss-emblem[data-zone="2"],.boss-emblem[data-zone="3"] {background-image:url(assets/chapter-bosses.webp);background-size:235% 248%}
+.boss-emblem[data-zone="2"] {background-position:11% 5%}.boss-emblem[data-zone="3"] {background-position:12% 93%}
+.boss-status {min-width:0;flex:1}
+.boss-status strong {display:block;font-family:Georgia,'Yu Mincho',serif;font-size:17px;letter-spacing:.08em}
+#bossHud .bar {height:13px;margin:4px 0}
+#bossHud .bar span {line-height:11px;font-size:9px}
+#bossPhase {display:block;color:#ebbd96;font-size:9px}
+#combatLog {
+ position:absolute;bottom:43px;left:23px;width:min(320px,30vw);padding:7px 10px;
+ border-radius:6px;border:1px solid #a28a5c5a;background:#101721bc;
+}
+#combatLog strong {display:block;font-size:9px;color:#d5bf90;letter-spacing:.11em}
+#logLines {list-style:none;padding:0;margin:3px 0 0;font-size:10px;line-height:1.5;color:#e1e5dc}
+#logLines li {white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+#actions {bottom:42px;gap:9px;align-items:center}
+#skills {gap:7px}
+#actions .action {border-radius:50%;width:60px;height:60px;background:radial-gradient(at 40% 26%,#324153,#101724 75%);border:2px solid #ae956b;box-shadow:inset 0 0 0 2px #1c2332,0 4px 12px #000b}
+#actions .action .icon {border:0;width:100%;height:100%;border-radius:50%}
+#actions .action small {font-size:8px;line-height:1.2;bottom:3px;left:3px;right:3px;border-radius:0 0 12px 12px;background:#080e17d9}
+#actions .action.attack {width:88px;height:88px;order:3;border-color:#e1c994;box-shadow:0 0 0 3px #332b23,0 0 20px #cd9c563b}
+#actions .attack-art {width:100%;height:100%;background:url(assets/icons.webp) 0 0/400% 300%;border-radius:50%;opacity:.92}
+#interactionHint {bottom:134px}
+#desktopHint {bottom:28px;opacity:.7}
+.local-party #stick {display:none}
+.result-hero {
+ height:145px;background-position:center;background-size:cover;border:1px solid #b2935d79;border-radius:8px;
+ display:flex;align-items:flex-end;margin-top:12px;overflow:hidden;
+}
+.result-hero.court {background-image:url(assets/court.webp)}
+.result-hero.crypt {background-image:url(assets/crypt.webp)}
+.result-hero.coast {background-image:url(assets/coast.webp)}
+.result-hero.spire {background-image:url(assets/spire.webp)}
+#modal[data-section="result"] .panel {max-width:690px;border-color:#d2ae71;}
+.result-caption {width:100%;padding:10px 13px;background:linear-gradient(0deg,#101722f1,#101722bd 70%,transparent);color:#f9e8be}
+.result-caption small,.result-caption span {font-size:11px;color:#e4c998}
+.result-caption h3 {font:24px/1.12 Georgia,'Yu Mincho',serif;margin:3px 0}
+.reward-entry h4 {font-size:13px;color:#e4d2aa;margin:10px 0 6px}
+.reward-grid {display:grid;grid-template-columns:repeat(auto-fit,minmax(78px,1fr));gap:6px}
+.reward-grid div {display:flex;flex-direction:column;gap:2px;align-items:center;justify-content:center;min-width:0;text-align:center;background:#0d172399;border:1px solid #ad95644e;border-radius:6px;padding:6px}
+.reward-grid div.relic-card {background:linear-gradient(#52416c64,#261d36b0);border-color:#b7a0d184}
+.reward-grid .icon {height:34px;width:34px;border-radius:4px}
+.reward-art {display:block;width:48px;height:48px;border-radius:5px;background-image:url(assets/rewards.webp);background-size:400% 300%;background-repeat:no-repeat}
+.reward-grid small {font-size:9px;color:#c6c2b2}
+.reward-grid strong {font-size:11px;color:#ffe7ae}
+.result-damage {margin:6px 0;color:#c2d3d8!important;font-size:10px!important}
+.result-footer {display:flex;justify-content:flex-end;margin-top:10px}
+.player-tabs {display:flex;gap:5px;margin-top:10px}
+.player-tabs button {flex:1;padding:5px;background:#0c1522;border-radius:5px;border-color:#78684390}
+.player-tabs [aria-pressed="true"] {background:#504335;border-color:#d4b780;color:#ffe4a7}
+@media(max-width:900px) {
+ #hud {left:8px;top:8px;padding:4px 7px 4px 4px;gap:6px}
+ #hud .portrait {width:37px;height:42px;outline:0;border-radius:50%}
+ #hud .hstats {width:111px}
+ #hud .hstats strong {font-size:10px;overflow:hidden;display:block;text-overflow:ellipsis;white-space:nowrap}
+ #hud .hstats .bar.xp {bottom:6px;left:8vw;width:84vw;height:7px}
+ #right {right:8px;top:7px}
+ #mapButton {width:71px;height:71px;padding:4px}
+ .menus {max-width:190px;gap:2px;margin-top:5px}
+ .menus button {padding:3px 4px;font-size:9px}
+ #zone {top:104px;right:8px;left:auto;width:146px;padding:5px}
+ #zone strong {font-size:12px}
+ #zone #quest {font-size:9px;line-height:1.4}
+ #partyRoster {left:8px;top:77px;width:147px;padding:5px 6px}
+ .roster-member {grid-template-columns:25px minmax(0,1fr);gap:4px;margin-top:4px;padding-top:4px}
+ .member-art{width:25px;height:25px}
+ .roster-member strong {font-size:10px}
+ #bossHud {top:181px;width:min(90vw,500px)}
+ .boss-status strong {font-size:13px}
+ .boss-emblem {width:33px;height:33px}
+ #combatLog {bottom:155px;left:8px;width:145px;padding:5px 6px}
+ #logLines {font-size:9px}
+ #actions {bottom:21px;gap:5px;align-items:end}
+ #actions .action,#actions .action.attack {width:50px;height:50px;order:0}
+ #actions .action small {font-size:7px;white-space:nowrap}
+ #interactionHint {bottom:194px}
+ #desktopHint {display:none}
+}
+@media(max-height:500px) and (min-width:600px) {
+ #bossHud {top:5px;width:35vw}
+ #partyRoster {top:69px}
+ #zone {top:104px}
+ #combatLog {bottom:30px}
+ #actions {bottom:18px}
+ #hud .hstats .bar.xp {bottom:5px}
+}

@@ -1,0 +1,120 @@
+export const VERSION='0.08.2';
+export const TILE=48, COLS=46, ROWS=36, WIDTH=TILE*COLS, HEIGHT=TILE*ROWS;
+export const PROMOTION_LEVEL=50;
+export const xpGoal=level=>level<=10?level*35:350+(level-10)*12;
+export const START={x:7*TILE,y:17*TILE}, GATE={x:39*TILE,y:17*TILE};
+const point=(x,y)=>({x:x*TILE,y:y*TILE});
+export const TOWN={
+ name:'宵鐘の町',spawn:point(19,15),
+ places:[
+  {id:'warden',...point(22,12),name:'鐘守イリス',art:0},
+  {id:'smith',...point(9,12),name:'鍛冶師ガロン',art:1},
+  {id:'inn',...point(35,12),name:'宿屋のミラ',art:2},
+  {id:'gate',...point(41,17),name:'巡礼門'},
+  {id:'guild',...point(27,20),name:'職業の祭壇'}
+ ]
+};
+export const RECALL=point(5,19), DUEL=point(39,21);
+export const isCaster=job=>job==='mage'||job==='healer';
+export const JOBS={
+ warrior:{name:'戦士',row:0,hp:120,atk:14,magic:8,speed:156,color:'#d4b27c',skills:['quake','guard','cleave','rally'],desc:'安定した前衛。震地撃で敵を払い、鉄壁で猛攻を受け止める。'},
+ mage:{name:'魔法使い',row:2,hp:90,atk:8,magic:16,speed:156,color:'#bb9aef',skills:['fire','light','gravity','nova'],desc:'遠距離から戦場を制圧する魔法職。詠唱とMP管理が勝負を分ける。'},
+ healer:{name:'ヒーラー',row:1,hp:100,atk:8,magic:13,speed:156,color:'#e4d2a1',skills:['judgment','heal','grace','blessing'],desc:'回復と聖域で粘り強く戦う。天罰で敵を撃ち抜く支援職。'},
+ tank:{name:'タンク',row:0,hp:220,atk:11,magic:6,speed:142,color:'#a7c9d9',skills:['quake','guard','taunt','rally'],desc:'高い耐久力が特徴。回避と鉄壁を併用し、ボスの攻撃を耐え抜く。'},
+ spellsword:{name:'魔剣士',row:3,hp:105,atk:12,magic:12,speed:162,color:'#efaaa5',skills:['cleave','sakura','lunge','guard'],desc:'敵に踏み込み、剣技を連ねる機動型。攻撃はすべて物理。'},
+ blind:{name:'心眼',row:3,hp:1,atk:25,magic:10,speed:128,color:'#f2a8c4',skills:['sakura','focus','parry','lunge'],desc:'HP1・狭い視界の高難度職。開眼と桜舞を磨き、Lv50・二章踏破でサムライへ。'},
+ samurai:{name:'サムライ',row:3,hp:10,atk:35,magic:15,speed:174,color:'#ffb1cb',skills:['oni','sakura','parry','lunge'],desc:'心眼から覚醒した剣士。HP5を消費する鬼紅桜で敵陣を斬る。'}
+};
+export const SKILLS={
+ cleave:{name:'薙ぎ払い',cost:14,cd:3,cast:.2,icon:0,color:'#e7bd88',range:125,kind:'area'},
+ lunge:{name:'踏み込み',cost:10,cd:4,cast:.15,icon:0,color:'#efbba1',range:220,kind:'lunge'},
+ parry:{name:'見切り',cost:15,cd:8,cast:.1,icon:10,color:'#dcb6c4',range:55,kind:'parry'},
+ rally:{name:'息を整える',cost:20,cd:18,cast:.55,icon:10,color:'#d8c89a',range:60,kind:'rally'},
+ taunt:{name:'挑発',cost:14,cd:9,cast:.25,icon:10,color:'#ffbf82',range:380,kind:'taunt'},
+ blessing:{name:'加護',cost:30,cd:12,cast:.35,icon:9,color:'#b8e5ca',range:220,kind:'blessing'},
+ fire:{name:'火球',cost:12,cd:1.2,cast:.22,icon:4,color:'#ffa154',range:540,kind:'shot'},
+ light:{name:'雷閃',cost:35,cd:5,cast:.45,icon:5,color:'#8bdcff',range:680,kind:'beam'},
+ gravity:{name:'グラヴィティ',cost:65,cd:15,cast:.65,icon:6,color:'#b68aff',range:250,kind:'well'},
+ nova:{name:'アストラルノヴァ',cost:90,cd:30,cast:1.2,icon:7,color:'#ffdb9f',range:350,kind:'area'},
+ sakura:{name:'桜舞・紅桜',cost:0,cd:10,cast:.32,icon:8,color:'#ffa6cc',range:210,kind:'area'},
+ oni:{name:'桜舞・鬼紅桜',cost:0,hp:5,cd:5,cast:.3,icon:8,color:'#ff7ea9',range:270,kind:'area'},
+ quake:{name:'震地撃',cost:20,cd:8,cast:.3,icon:11,color:'#b6e6ef',range:150,kind:'area'},
+ guard:{name:'鉄壁',cost:18,cd:15,cast:.2,icon:10,color:'#b8d9ff',range:80,kind:'guard'},
+ judgment:{name:'天罰',cost:8,cd:1.3,cast:.25,icon:7,color:'#fff0a8',range:520,kind:'shot'},
+ heal:{name:'エリアヒール',cost:40,cd:5,cast:.45,icon:9,color:'#acffbe',range:180,kind:'heal'},
+ grace:{name:'聖域',cost:60,cd:20,cast:.6,icon:9,color:'#c6ffba',range:170,kind:'grace'},
+ focus:{name:'開眼',cost:20,cd:18,cast:.2,icon:5,color:'#ffd7e4',range:100,kind:'focus'}
+};
+const ultimates={
+ warrior:['暁断の大剣','斬撃の衝撃波で周囲を薙ぎ払う。',0,'#ffb771','blade'],
+ mage:['星蝕降臨','星の奔流で周囲の敵を討つ。',7,'#aa9dff','astral'],
+ healer:['白夜の福音','範囲内の仲間を回復し、被ダメージを軽減する。',9,'#c8ffd6','sanctuary'],
+ tank:['不落の城塞','大地を打ち、敵を引きつけ、仲間を守る。',11,'#a3d9f5','bastion'],
+ spellsword:['月裂き','月弧の連撃で周囲の敵を討つ。',6,'#c6b4ff','blade'],
+ blind:['無音の桜嵐','桜刃で周囲を払い、短い無敵時間を得る。',8,'#ffb2e4','petals'],
+ samurai:['終ノ太刀・紅月','広範囲を一太刀で斬り裂く。',8,'#ff777e','petals']
+};
+for(const [job,[name,description,icon,color,pattern]] of Object.entries(ultimates)){
+ SKILLS['ultimate-'+job]={name,description,icon,color,pattern,kind:'ultimate',
+  cost:job==='blind'||job==='samurai'?0:job==='mage'?70:50,cd:38,cast:.85,range:320};
+}
+export const ITEMS=[
+ {id:'rust',name:'旅人の剣',slot:'weapon',atk:0,magic:0,price:0,icon:0},
+ {id:'iron',name:'黒鉄の長剣',slot:'weapon',atk:12,magic:0,price:60,icon:0},
+ {id:'staff',name:'黄昏の魔導杖',slot:'weapon',atk:2,magic:18,price:75,icon:1},
+ {id:'abyss',name:'蝕の魔剣',slot:'weapon',atk:25,magic:15,price:180,icon:0},
+ {id:'armor',name:'灰騎士の胸甲',slot:'armor',def:.16,price:80,icon:2},
+ {id:'tideblade',name:'潮騎士の長剣',slot:'weapon',atk:34,magic:0,price:235,icon:0,relics:3},
+ {id:'astral',name:'星盤の杖',slot:'weapon',atk:4,magic:30,price:235,icon:1,relics:3},
+ {id:'eclipse-plate',name:'蝕紋の胸甲',slot:'armor',def:.23,price:320,icon:2,relics:6}
+];
+export const ZONES=[
+ {name:'蝕日の廃修道院',subtitle:'第一章 — 消えた鐘の音',hp:48,bossHP:540,boss:'鐘楼の守護者',row:0,quota:5,level:'Lv.1–5',art:'court',
+  description:'鐘が止んだ夜、巡礼者たちはここで姿を消した。回廊を抜け、鐘楼の守護者を倒す。',
+  rewards:[{id:'abbey-key',name:'鐘楼の合鍵'},{id:'abbey-script',name:'巡礼者の手記'}],
+  seals:[{id:'bell',...point(21,13),name:'ひび割れた鐘',clue:'鐘の内側に、宵鐘の町から消えた巡礼者の名が刻まれている。'}]},
+ {name:'灰燼の地下聖堂',subtitle:'第二章 — 黒き灯火',hp:84,bossHP:1350,boss:'灰燼の巨像',row:1,quota:7,level:'Lv.5–10',art:'crypt',
+  description:'誓約の碑と黒き灯火を調べ、灰燼の巨像が守る巡礼者の行方を突き止める。',
+  rewards:[{id:'crypt-chain',name:'灰被りの鎖'},{id:'crypt-oath',name:'破れた誓約書'}],
+  seals:[{id:'oath',...point(17,23),name:'誓約の碑',clue:'「鐘が鳴り止むとき、次の鐘守が灰を引き受ける」'},
+   {id:'flame',...point(29,10),name:'黒き灯火',clue:'灯火に触れると、失踪した巡礼者たちの声が響く。全員まだ生きている。'}]},
+ {name:'潮蝕の回廊',subtitle:'第三章 — 潮が運ぶ灯',hp:126,bossHP:2130,boss:'潮喰らいの司祭',row:1,quota:7,level:'Lv.10–16',art:'coast',
+  description:'鐘の音が海へ届く晩、沖に消えた灯台が姿を現す。二つの潮標から失われた航路をたどる。',
+  rewards:[{id:'coast-compass',name:'沈まぬ羅針盤'},{id:'coast-token',name:'船団の銅章'}],
+  seals:[{id:'tide-low',...point(16,10),name:'引き潮の標',clue:'標の文字は船の進路ではなく、鐘の音が消える時刻を示していた。'},
+   {id:'tide-high',...point(28,25),name:'満ち潮の標',clue:'灯台から山頂へ細い光が伸びる。星の並びが、あの夜の鐘と一致している。'}]},
+ {name:'星蝕の観測塔',subtitle:'第四章 — 誰が鐘を鳴らす',hp:168,bossHP:3150,boss:'星蝕の番人',row:1,quota:9,level:'Lv.16–24',art:'spire',
+  description:'潮の標が示した山頂。星盤の三つの歯車を読み解き、鐘を止め続けてきたものに対面する。',
+  rewards:[{id:'spire-lens',name:'宵星のレンズ'},{id:'spire-brass',name:'欠けた星盤歯車'}],
+  seals:[{id:'orbit-north',...point(17,9),name:'北天の星盤',clue:'灰も潮も、蝕を記録する同じ装置から流れ出していた。'},
+   {id:'orbit-south',...point(23,24),name:'南天の星盤',clue:'番人が人々をさらったのは、蝕のたびに新しい鐘守を探すためだった。'},
+   {id:'orbit-eye',...point(34,12),name:'観測のレンズ',clue:'番人を止めれば、次の鐘の音は町の人々が選べる。'}]}
+];
+
+export const completed=stage=>Boolean(stage?.clear||stage?.completed);
+export const canEnterZone=(world,index)=>world.storyAccepted&&Number.isInteger(index)&&index>=0&&index<ZONES.length&&
+ (index===0||completed(world.progress[index-1]));
+
+export function objective(world){
+ const patrol=world.p.patrolKills;
+ if(patrol!==null&&patrol!==undefined&&(world.zone===-1||world.zone===1)){
+  if(patrol>=12)return '巡回完了 · 鐘守イリスに報告する';
+  return '巡回依頼 · 地下聖堂の魔物 '+patrol+'/12';
+ }
+ if(world.zone===-1){
+  if(completed(world.progress[3]))return world.p.epilogueReward?'物語「星蝕の巡礼」完結':'鐘守イリスに星盤の真相を報告する';
+  if(completed(world.progress[2]))return '巡礼門から星蝕の観測塔へ';
+  if(completed(world.progress[1])&&world.p.storyReward)return '巡礼門から潮蝕の回廊へ';
+  if(completed(world.progress[1]))return '鐘守イリスに報告する';
+  if(completed(world.progress[0]))return '巡礼門から灰燼の地下聖堂へ';
+  return world.storyAccepted?'巡礼門から蝕日の廃修道院へ':'鐘守イリスから依頼を受ける';
+ }
+ const zone=ZONES[world.zone],progress=world.progress[world.zone];
+ if(progress.clear)return world.zone===0||world.zone===2?'東の門から'+ZONES[world.zone+1].name+'へ':'町へ戻り鐘守イリスに報告する';
+ const remaining=zone.seals.filter(seal=>!progress.seals.includes(seal.id));
+ if(progress.kills>=zone.quota&&!remaining.length)return zone.boss+'を倒す';
+ const tasks=[];
+ if(progress.kills<zone.quota)tasks.push(`討伐 ${progress.kills}/${zone.quota}`);
+ if(remaining.length)tasks.push(remaining.map(seal=>seal.name).join('・')+'を調べる');
+ return tasks.join('　/　');
+}

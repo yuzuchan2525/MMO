@@ -1,0 +1,143 @@
+:root {
+ --brass: #b7985d;
+ --parchment: #f0d9aa;
+ --hud-surface: linear-gradient(145deg,#20242aef,#10151eef 58%,#080c13de);
+}
+[hidden], #recruit, #realmChat { display:none }
+.online-world #recruit { display:inline-block }
+.online-world #realmChat { display:grid }
+#hud {
+ background:linear-gradient(90deg,#141721ef 30%,#10141de2 90%,#10141d30);
+ border:0;border-radius:0;padding:4px 19px 4px 4px;
+}
+#hud::after {
+ content:"";position:absolute;inset:3px 0;
+ background:linear-gradient(90deg,#d5b57980,#9d7d4630 80%,transparent) top/100% 1px no-repeat,
+            linear-gradient(90deg,#d5b57980,#9d7d4630 80%,transparent) bottom/100% 1px no-repeat;
+ pointer-events:none;
+}
+#hud .portrait {
+ position:relative;overflow:visible;flex:none;width:86px;height:86px;
+ outline:0;box-shadow:none;border:0;border-radius:50%;background:none;
+}
+#hud .portrait-art {
+ position:absolute;inset:14%;width:72%;height:72%;border-radius:50%;
+ background-color:#242630;
+}
+#hud .portrait::after, #mapButton::after {
+ content:"";position:absolute;inset:0;pointer-events:none;
+ background:url(assets/realm-portrait.webp) center/100% 100% no-repeat;
+}
+#playerName {
+ display:block;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;
+ font-family:Georgia,'Yu Mincho',serif;color:var(--parchment);
+}
+#hud .hstats .bar { border-radius:0;border-color:#b79b636b }
+#hud .hstats .bar.xp {
+ border-color:#d9b77c9e;background:#100f14;
+ box-shadow:0 0 0 2px #0a090e,0 0 14px #ab7b361f;
+}
+#hud .xp i { background:linear-gradient(#ffdea1,#bb8b38) }
+#hud .hstats .bar.xp::before,#hud .hstats .bar.xp::after {
+ content:"";position:absolute;top:50%;width:7px;height:7px;z-index:2;
+ border:1px solid #9b793f;background:#ffe0a2;transform:translateY(-50%) rotate(45deg);
+}
+#hud .hstats .bar.xp::before { left:-5px }
+#hud .hstats .bar.xp::after { right:-5px }
+#mapButton { box-shadow:none;border:0;padding:20px;background:none }
+#mapButton::after { background-image:url(assets/realm-compass.webp) }
+#mapButton::before { top:17%;background:#181721cc }
+#mini { opacity:.95;background:#131921;border-color:#967b48 }
+#zone,#partyRoster,#combatLog,#realmChat {
+ border:1px solid #b5965c87;border-radius:1px;background:var(--hud-surface);
+ box-shadow:inset 0 0 0 2px #100e15,inset 0 0 0 3px #b995531f,0 4px 13px #0006;
+}
+#zone::before,#partyRoster::before {
+ content:"";position:absolute;top:-3px;left:50%;width:5px;height:5px;
+ background:#d7b782;transform:rotate(45deg);box-shadow:0 0 0 1px #292218;
+}
+#zone #quest { border-left-color:#c5a367;color:#f4e6c8 }
+.menus { max-width:none }
+.menus button,#realmChat button,#realmChat select {
+ border:1px solid #ac8e556f;border-radius:1px;background:linear-gradient(#2b303a,#121822);
+ color:#f1dfbd;box-shadow:inset 0 1px #dbb86a22;
+}
+#partyRoster { top:122px }
+#rosterTitle { display:block;padding-bottom:4px;border-bottom:1px solid #a3874f65;color:var(--parchment) }
+.roster-member { padding-top:1px;border:0 }
+.member-art { box-shadow:0 0 0 2px #211a13 }
+#bossHud {
+ width:min(43vw,650px);height:109px;top:0;gap:3px;padding:12px 0;
+ padding-right:clamp(33px,5vw,78px);box-sizing:border-box;
+ border:0;box-shadow:none;background:url(assets/realm-banner.webp) center/100% 100% no-repeat;border-radius:0;
+}
+.boss-emblem,.boss-emblem[data-zone] {
+ width:clamp(50px,7vw,104px);height:100%;margin-left:-4px;border:0;border-radius:0;
+ background:url(assets/realm-crest.webp) center/contain no-repeat;filter:drop-shadow(0 4px 6px #000d);
+}
+.boss-status strong { color:#ffe8b7;overflow-wrap:anywhere }
+#bossHud .bar { height:17px;border-radius:0;border-color:#d0a66a85;background:#100811 }
+#bossHud .bar span { line-height:15px }
+#bossPhase { color:#f0ca96 }
+#actions .action,#actions .attack {
+ border-color:#c9b180;box-shadow:0 0 0 2px #272019,inset 0 0 0 2px #131721,0 3px 12px #000d;
+}
+#actions .action:active { box-shadow:0 0 0 2px #e4c380,0 0 17px #d7a34980 }
+#realmChat {
+ position:absolute;left:23px;bottom:45px;width:min(350px,34vw);padding:6px;gap:4px;
+ pointer-events:auto;
+}
+.online-world #combatLog { display:none }
+#chatLines {
+ list-style:none;padding:0 3px;margin:0;min-height:1.5em;max-height:6em;overflow:auto;
+ font:12px/1.5 system-ui;color:#f2e8d4;overflow-wrap:anywhere;overscroll-behavior:contain;
+}
+#chatLines b { color:#efcf99 }
+#chatLines .party b { color:#9adbc8 }
+#realmChat div { display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:4px }
+#realmChat select,#chatText,#realmChat button { min-width:0;padding:4px;font-size:12px }
+#chatText { width:100%;box-sizing:border-box;background:#0a101b;color:#fff2d7 }
+#realmChat :focus-visible { outline:2px solid #d5ae6a;outline-offset:1px }
+#modal[data-section="recruitment"] .panel { width:min(760px,calc(100vw - 24px));max-width:760px }
+#modal[data-section="recruitment"] .panel,#modal[data-section="result"] .panel {
+ border:1px solid #ccab70;box-shadow:inset 0 0 0 3px #161319,inset 0 0 0 4px #9b7d464f,0 16px 50px #000b;
+}
+.board-areas { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px }
+.board-area { border:1px solid #b5965c97;background-size:cover;background-position:center }
+.board-area.court { background-image:url(assets/court.webp) }
+.board-area.crypt { background-image:url(assets/crypt.webp) }
+.board-area.coast { background-image:url(assets/coast.webp) }
+.board-area.spire { background-image:url(assets/spire.webp) }
+.board-area>div { padding:23px 10px 9px;background:linear-gradient(transparent,#090b12ed 58%) }
+.board-area small,.board-list small { display:block;color:#ead09e;font-size:11px }
+.board-area h3 { margin:4px 0 8px;font-size:clamp(12px,2.4vw,18px);font-family:Georgia,'Yu Mincho',serif }
+.board-area button,.board-list button { padding:5px 8px;font-size:12px }
+.board-list,.board-active { border:1px solid #ac90544f;background:#0b101a9e;padding:8px;margin:5px 0 }
+.board-list { display:flex;justify-content:space-between;align-items:center;gap:8px }
+.board-list small { overflow-wrap:anywhere }
+#boardStatus { color:#ffd096 }
+@media (max-width:900px) {
+ #hud { padding:2px 7px 2px 2px }
+ #hud .portrait { width:53px;height:53px }
+ #mapButton { padding:10px }
+ .menus { max-width:176px }
+ .online-world .menus { display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:146px }
+ .online-world #zone { top:133px }
+ #partyRoster { top:77px }
+ #bossHud { top:192px;height:75px;width:min(92vw,450px);padding-right:9vw }
+ .boss-emblem,.boss-emblem[data-zone] { width:56px }
+ #realmChat { left:8px;bottom:153px;width:min(160px,42vw) }
+ #realmChat:focus-within { width:min(310px,calc(100vw - 28px));z-index:2 }
+ #chatLines { font-size:10px;max-height:4em }
+ #chatText { font-size:16px;padding:2px }
+ #realmChat select,#realmChat button { font-size:10px;padding:2px }
+}
+@media (max-height:520px) {
+ .title-copy button { padding:6px 12px }
+}
+@media (max-height:500px) and (min-width:600px) {
+ #hud .portrait { width:56px;height:56px }
+ #partyRoster { top:74px }
+ #bossHud { top:0;height:80px;width:39vw;padding-right:4.5vw }
+ #realmChat { bottom:115px }
+}
